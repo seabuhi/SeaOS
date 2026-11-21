@@ -1,0 +1,186 @@
+# ===============================================================
+#  SeaOS masaüstü və pəncərə sistemi
+#
+#  Windows-vari görünüş: qradientli masaüstü, aşağıda tapaq (taskbar),
+#  başlıq zolaqlı pəncərə; pəncərənin içində isə Linux-vari qabıq.
+# ===============================================================
+yüklə "qrafika"
+
+# ---------------- rənglər ----------------
+R_MASA_ÜST = 0x0E2A4A
+R_MASA_ALT = 0x061426
+R_TAPAQ = 0x1E2430
+R_TAPAQ_XƏTT = 0x3A4455
+R_DÜYMƏ = 0x2B6CB0
+R_DÜYMƏ_İŞIQ = 0x3F8AD6
+R_BAŞLIQ_ÜST = 0x2C7BD6
+R_BAŞLIQ_ALT = 0x1B4F8E
+R_BAŞLIQ_MƏTN = 0xFFFFFF
+R_ÇƏRÇİVƏ = 0x4A5568
+R_PƏNCƏRƏ_FON = 0x0C1018
+R_MƏTN = 0xD8DEE9
+R_YAŞIL = 0x7FE08A
+R_SARI = 0xF2D06B
+R_QIRMIZI = 0xF07070
+R_MAVİ = 0x74C0FC
+R_BOZ = 0x9AA3B2
+
+# VGA rəng nömrələri (0-15) → RGB
+funksiya rəng_rgb(i)
+    əgər i == 0 onda qaytar 0x000000
+    əgər i == 1 onda qaytar 0x3B5BA5
+    əgər i == 2 onda qaytar 0x4FAF5A
+    əgər i == 3 onda qaytar 0x4FAFAF
+    əgər i == 4 onda qaytar 0xC05050
+    əgər i == 5 onda qaytar 0xA050A0
+    əgər i == 6 onda qaytar 0xB08040
+    əgər i == 7 onda qaytar R_BOZ
+    əgər i == 8 onda qaytar 0x606878
+    əgər i == 9 onda qaytar R_MAVİ
+    əgər i == 10 onda qaytar R_YAŞIL
+    əgər i == 11 onda qaytar 0x8FE8E8
+    əgər i == 12 onda qaytar R_QIRMIZI
+    əgər i == 13 onda qaytar 0xE090E0
+    əgər i == 14 onda qaytar R_SARI
+    qaytar 0xFFFFFF
+bitdi
+
+# ---------------- ölçülər ----------------
+TAPAQ_HÜND = 34
+BAŞLIQ_HÜND = 26
+PƏN_X = 32
+PƏN_Y = 48
+pən_en = 960
+pən_hünd = 640
+
+# qabığın mətn sahəsi
+kons_x = 0
+kons_y = 0
+kons_sütun_say = 0
+kons_sətir_say = 0
+kons_sütun = 0
+kons_sətir = 0
+kons_rəng = R_MƏTN
+
+funksiya pəncərə_hesabla()
+    pən_en = qr_en - 2 * PƏN_X
+    pən_hünd = qr_hünd - PƏN_Y - TAPAQ_HÜND - 16
+    kons_x = PƏN_X + 8
+    kons_y = PƏN_Y + BAŞLIQ_HÜND + 6
+    kons_sütun_say = __böl(pən_en - 16, ŞRİFT_EN)
+    kons_sətir_say = __böl(pən_hünd - BAŞLIQ_HÜND - 12, ŞRİFT_HÜND)
+bitdi
+
+# ---------------- masaüstü ----------------
+funksiya masaüstü_çək()
+    qr_qradient(0, 0, qr_en, qr_hünd - TAPAQ_HÜND, R_MASA_ÜST, R_MASA_ALT)
+    # sol yuxarıda loqo
+    qr_mətn(16, 12, "SeaOS", 0xFFFFFF, -1)
+    qr_mətn(16, 28, "Sea dilində yazılmış sistem", 0x8FB4DC, -1)
+bitdi
+
+funksiya tapaq_çək()
+    dəyişən y = qr_hünd - TAPAQ_HÜND
+    qr_doldur(0, y, qr_en, TAPAQ_HÜND, R_TAPAQ)
+    qr_doldur(0, y, qr_en, 1, R_TAPAQ_XƏTT)
+    # "Başlat" düyməsi
+    qr_qradient(6, y + 5, 92, TAPAQ_HÜND - 10, R_DÜYMƏ_İŞIQ, R_DÜYMƏ)
+    qr_çərçivə(6, y + 5, 92, TAPAQ_HÜND - 10, 0x5FA8E8)
+    qr_mətn(20, y + 10, "Başlat", 0xFFFFFF, -1)
+    # açıq pəncərənin düyməsi
+    qr_doldur(108, y + 5, 180, TAPAQ_HÜND - 10, 0x2A3140)
+    qr_çərçivə(108, y + 5, 180, TAPAQ_HÜND - 10, R_ÇƏRÇİVƏ)
+    qr_mətn(118, y + 10, "Qabıq", 0xC8D2E0, -1)
+    saat_çək()
+bitdi
+
+funksiya saat_çək()
+    sıçan_sil()
+    dəyişən y = qr_hünd - TAPAQ_HÜND
+    dəyişən m = saat_mətni()
+    dəyişən en = qr_mətn_eni(m)
+    qr_doldur(qr_en - en - 18, y + 5, en + 12, TAPAQ_HÜND - 10, R_TAPAQ)
+    qr_mətn(qr_en - en - 12, y + 10, m, 0xC8D2E0, -1)
+    sıçan_çək()
+bitdi
+
+# ---------------- pəncərə ----------------
+funksiya pəncərə_çək(başlıq)
+    # kölgə
+    qr_doldur(PƏN_X + 4, PƏN_Y + pən_hünd, pən_en, 4, 0x050A14)
+    qr_doldur(PƏN_X + pən_en, PƏN_Y + 4, 4, pən_hünd, 0x050A14)
+    # çərçivə və fon
+    qr_doldur(PƏN_X, PƏN_Y, pən_en, pən_hünd, R_PƏNCƏRƏ_FON)
+    qr_çərçivə(PƏN_X, PƏN_Y, pən_en, pən_hünd, R_ÇƏRÇİVƏ)
+    # başlıq zolağı
+    qr_qradient(PƏN_X + 1, PƏN_Y + 1, pən_en - 2, BAŞLIQ_HÜND, R_BAŞLIQ_ÜST, R_BAŞLIQ_ALT)
+    qr_mətn(PƏN_X + 10, PƏN_Y + 7, başlıq, R_BAŞLIQ_MƏTN, -1)
+    # sağdakı düymələr: _ □ ×
+    dəyişən bx = PƏN_X + pən_en - 76
+    dövr i = 0-dan 2-ə qədər
+        dəyişən rəng = 0x2F6AA8
+        əgər i == 2 onda rəng = 0xC04040
+        qr_doldur(bx + i * 24, PƏN_Y + 6, 18, 14, rəng)
+        qr_çərçivə(bx + i * 24, PƏN_Y + 6, 18, 14, 0x76B2EA)
+    bitdi
+    qr_mətn(bx + 5, PƏN_Y + 7, "_", 0xFFFFFF, -1)
+    qr_mətn(bx + 29, PƏN_Y + 7, "o", 0xFFFFFF, -1)
+    qr_mətn(bx + 53, PƏN_Y + 7, "x", 0xFFFFFF, -1)
+bitdi
+
+# ---------------- qrafik konsol ----------------
+funksiya kons_təmizlə()
+    qr_doldur(PƏN_X + 1, PƏN_Y + BAŞLIQ_HÜND + 1, pən_en - 2, pən_hünd - BAŞLIQ_HÜND - 2, R_PƏNCƏRƏ_FON)
+    kons_sütun = 0
+    kons_sətir = 0
+bitdi
+
+funksiya kons_sürüşdür()
+    dəyişən h = kons_sətir_say * ŞRİFT_HÜND
+    qr_köçür(kons_x, kons_y, kons_y + ŞRİFT_HÜND, kons_sütun_say * ŞRİFT_EN, h - ŞRİFT_HÜND)
+    qr_doldur(kons_x, kons_y + h - ŞRİFT_HÜND, kons_sütun_say * ŞRİFT_EN, ŞRİFT_HÜND, R_PƏNCƏRƏ_FON)
+    kons_sətir -= 1
+bitdi
+
+funksiya kons_kursor(göstər)
+    dəyişən rəng = R_PƏNCƏRƏ_FON
+    əgər göstər onda rəng = R_YAŞIL
+    qr_doldur(kons_x + kons_sütun * ŞRİFT_EN, kons_y + kons_sətir * ŞRİFT_HÜND + ŞRİFT_HÜND - 2, ŞRİFT_EN, 2, rəng)
+bitdi
+
+funksiya kons_simvol(kod)
+    kons_kursor(yalan)
+    əgər kod == 10 onda
+        kons_sütun = 0
+        kons_sətir += 1
+    yoxsa əgər kod == 13 onda
+        kons_sütun = 0
+    yoxsa əgər kod == 8 onda
+        əgər kons_sütun > 0 onda
+            kons_sütun -= 1
+            qr_doldur(kons_x + kons_sütun * ŞRİFT_EN, kons_y + kons_sətir * ŞRİFT_HÜND, ŞRİFT_EN, ŞRİFT_HÜND, R_PƏNCƏRƏ_FON)
+        bitdi
+    yoxsa əgər kod == 9 onda
+        dəyişən n = 4 - __qalıq(kons_sütun, 4)
+        kons_sütun += n
+    yoxsa
+        qr_hərf(kons_x + kons_sütun * ŞRİFT_EN, kons_y + kons_sətir * ŞRİFT_HÜND, kod, kons_rəng, R_PƏNCƏRƏ_FON)
+        kons_sütun += 1
+    bitdi
+    əgər kons_sütun >= kons_sütun_say onda
+        kons_sütun = 0
+        kons_sətir += 1
+    bitdi
+    nə qədər ki kons_sətir >= kons_sətir_say
+        kons_sürüşdür()
+    bitdi
+    kons_kursor(doğru)
+bitdi
+
+funksiya masaüstü_qur(başlıq)
+    pəncərə_hesabla()
+    masaüstü_çək()
+    tapaq_çək()
+    pəncərə_çək(başlıq)
+    kons_təmizlə()
+bitdi

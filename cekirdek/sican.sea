@@ -1,0 +1,166 @@
+# ===============================================================
+#  SeaOS siçan sürücüsü — PS/2, kəsməsiz (sorğu ilə)
+#
+#  8042 nəzarətçisinin ikinci portu (AUX) açılır, siçana "məlumat
+#  göndər" əmri verilir. Klaviatura dövründə gələn AUX baytları
+#  üç baytlıq paketə yığılır: [bayraqlar, dx, dy].
+#
+#  Kursor 12x17 piksellik oxdur; altındakı şəkil yadda saxlanır ki,
+#  siçan tərpənəndə ekran pozulmasın.
+# ===============================================================
+
+SİÇAN_EN = 12
+SİÇAN_HÜND = 17
+SİÇAN_SAXLA = 0x230000           # kursorun altındakı piksellər
+
+sıçan_var = yalan
+sıçan_x = 0
+sıçan_y = 0
+sıçan_sol = yalan
+sıçan_sağ = yalan
+sıçan_mərhələ = 0
+sıçan_b0 = 0
+sıçan_b1 = 0
+sıçan_görünür = yalan
+sıçan_naxış = []
+
+funksiya __s8042_gözlə_yaz()
+    dövr i = 1-dən 100000-ə qədər
+        əgər (__io_oxu8(0x64) & 2) == 0 onda qaytar 0
+    bitdi
+    qaytar -1
+bitdi
+
+funksiya __s8042_gözlə_oxu()
+    dövr i = 1-dən 100000-ə qədər
+        əgər (__io_oxu8(0x64) & 1) != 0 onda qaytar 0
+    bitdi
+    qaytar -1
+bitdi
+
+# Siçana əmr göndərir (0xD4 prefiksi ilə)
+funksiya __sıçan_əmr(v)
+    __s8042_gözlə_yaz()
+    __io_yaz8(0x64, 0xD4)
+    __s8042_gözlə_yaz()
+    __io_yaz8(0x60, v)
+    __s8042_gözlə_oxu()
+    qaytar __io_oxu8(0x60)               # ACK (0xFA)
+bitdi
+
+funksiya sıçan_naxış_qur()
+    sıçan_naxış = []
+    sıçan_naxış.əlavə_et("X...........")
+    sıçan_naxış.əlavə_et("XX..........")
+    sıçan_naxış.əlavə_et("X#X.........")
+    sıçan_naxış.əlavə_et("X##X........")
+    sıçan_naxış.əlavə_et("X###X.......")
+    sıçan_naxış.əlavə_et("X####X......")
+    sıçan_naxış.əlavə_et("X#####X.....")
+    sıçan_naxış.əlavə_et("X######X....")
+    sıçan_naxış.əlavə_et("X#######X...")
+    sıçan_naxış.əlavə_et("X########X..")
+    sıçan_naxış.əlavə_et("X#####XXXXX.")
+    sıçan_naxış.əlavə_et("X##X##X.....")
+    sıçan_naxış.əlavə_et("X#X.X##X....")
+    sıçan_naxış.əlavə_et("XX..X##X....")
+    sıçan_naxış.əlavə_et("X....X##X...")
+    sıçan_naxış.əlavə_et("......X##X..")
+    sıçan_naxış.əlavə_et(".......XXX..")
+bitdi
+
+funksiya sıçan_başla()
+    əgər deyil qr_var onda qaytar yalan
+    sıçan_naxış_qur()
+    # AUX portunu aç
+    __s8042_gözlə_yaz()
+    __io_yaz8(0x64, 0xA8)
+    # nəzarətçinin əmr baytını oxu, siçanın saatını aç
+    __s8042_gözlə_yaz()
+    __io_yaz8(0x64, 0x20)
+    __s8042_gözlə_oxu()
+    dəyişən st = __io_oxu8(0x60)
+    st = (st | 2) & 223                  # IRQ12 açıq, AUX saatı bağlı deyil
+    __s8042_gözlə_yaz()
+    __io_yaz8(0x64, 0x60)
+    __s8042_gözlə_yaz()
+    __io_yaz8(0x60, st)
+    # siçanı standart vəziyyətə qaytar və məlumat göndərməyə başla
+    __sıçan_əmr(0xF6)
+    __sıçan_əmr(0xF4)
+    sıçan_x = __böl(qr_en, 2)
+    sıçan_y = __böl(qr_hünd, 2)
+    sıçan_var = doğru
+    sıçan_çək()
+    qaytar doğru
+bitdi
+
+# Kursorun altındakı sahəni saxlayır və oxu çəkir
+funksiya sıçan_çək()
+    əgər deyil sıçan_var və_ya sıçan_görünür onda qaytar boş
+    dövr r = 0-dan SİÇAN_HÜND - 1-ə qədər
+        dəyişən y = sıçan_y + r
+        dövr c = 0-dan SİÇAN_EN - 1-ə qədər
+            dəyişən x = sıçan_x + c
+            dəyişən yer = SİÇAN_SAXLA + (r * SİÇAN_EN + c) * 4
+            əgər x < qr_en və y < qr_hünd onda
+                __yaz32(yer, __oxu32(qr_fb + y * qr_sətir + x * 4))
+            yoxsa
+                __yaz32(yer, 0)
+            bitdi
+        bitdi
+    bitdi
+    dövr r = 0-dan SİÇAN_HÜND - 1-ə qədər
+        dəyişən b = mətn_baytları(sıçan_naxış[r])
+        dövr c = 0-dan uzunluq(b) - 1-ə qədər
+            əgər b[c] == 88 onda qr_piksel(sıçan_x + c, sıçan_y + r, 0x101418)
+            əgər b[c] == 35 onda qr_piksel(sıçan_x + c, sıçan_y + r, 0xFFFFFF)
+        bitdi
+    bitdi
+    sıçan_görünür = doğru
+bitdi
+
+funksiya sıçan_sil()
+    əgər deyil sıçan_var və_ya deyil sıçan_görünür onda qaytar boş
+    dövr r = 0-dan SİÇAN_HÜND - 1-ə qədər
+        dəyişən y = sıçan_y + r
+        dövr c = 0-dan SİÇAN_EN - 1-ə qədər
+            dəyişən x = sıçan_x + c
+            əgər x < qr_en və y < qr_hünd onda
+                __yaz32(qr_fb + y * qr_sətir + x * 4, __oxu32(SİÇAN_SAXLA + (r * SİÇAN_EN + c) * 4))
+            bitdi
+        bitdi
+    bitdi
+    sıçan_görünür = yalan
+bitdi
+
+# AUX-dan gələn bir baytı emal edir; paket tamamlananda kursoru köçürür
+funksiya sıçan_bayt(v)
+    əgər deyil sıçan_var onda qaytar boş
+    əgər sıçan_mərhələ == 0 onda
+        əgər (v & 8) == 0 onda qaytar boş        # paketin başı deyil
+        sıçan_b0 = v
+        sıçan_mərhələ = 1
+    yoxsa əgər sıçan_mərhələ == 1 onda
+        sıçan_b1 = v
+        sıçan_mərhələ = 2
+    yoxsa
+        dəyişən dx = sıçan_b1
+        dəyişən dy = v
+        əgər (sıçan_b0 & 16) != 0 onda dx -= 256
+        əgər (sıçan_b0 & 32) != 0 onda dy -= 256
+        sıçan_sol = (sıçan_b0 & 1) != 0
+        sıçan_sağ = (sıçan_b0 & 2) != 0
+        sıçan_mərhələ = 0
+        əgər dx != 0 və_ya dy != 0 onda
+            sıçan_sil()
+            sıçan_x += dx
+            sıçan_y -= dy
+            əgər sıçan_x < 0 onda sıçan_x = 0
+            əgər sıçan_y < 0 onda sıçan_y = 0
+            əgər sıçan_x > qr_en - 4 onda sıçan_x = qr_en - 4
+            əgər sıçan_y > qr_hünd - 4 onda sıçan_y = qr_hünd - 4
+            sıçan_çək()
+        bitdi
+    bitdi
+bitdi

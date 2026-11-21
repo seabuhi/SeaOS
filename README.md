@@ -1,45 +1,60 @@
 # SeaOS — Sea dilində yazılmış əməliyyat sistemi
 
-Boot sektorundan qabığa qədər **hər şey Sea dilindədir**. Nə C, nə assembler (nasm/gas),
-nə linker, nə də hazır kitabxana: maşın kodunun hər baytını Sea-da yazılmış kompilyator
-və assembler özü yığır.
+Boot sektorundan qrafik interfeysə qədər **hər şey Sea dilindədir**. Nə C, nə assembler
+(nasm/gas), nə linker, nə hazır şrift, nə də hazır kitabxana: maşın kodunun hər baytını,
+hər hərfin hər pikselini özümüz yazmışıq.
 
 ```
-proqram.sea
+cekirdek.sea
    ↓  kompilyator/kompilyator.sea      (parser — Sea-da)
    ↓  yerli/x64_kompilyator.sea        (AST → x86-64 maşın kodu — Sea-da)
-   ↓  seaos/xam.sea                    (xam binar yazıcı — Sea-da)
-cekirdek.bin  →  seaos/yukleyici.sea   (boot sektoru + uzun rejimə keçid — Sea-da)
+   ↓  seaos/xam.sea                    (başlıqsız binar — Sea-da)
+cekirdek.bin  →  seaos/yukleyici.sea   (boot sektoru + uzun rejim + VESA — Sea-da)
    ↓  seaos/qur.sea                    (disk obrazı — Sea-da)
 seaos.img  →  virtual maşın / real kompüter
 ```
 
-## İndiyə qədər işləyənlər
+![SeaOS](ekran-qrafika.png)
+
+## İşləyənlər
 
 | Hissə | Vəziyyət |
 |---|---|
-| **Yükləyici** | BIOS boot sektoru (512 bayt), E820 yaddaş xəritəsi, A20, unreal rejim, çəkirdəyi 1 MB-a yükləmə, 4 GB eyniləşdirilmiş səhifə cədvəli, **uzun rejim (64 bit)** |
-| **Çəkirdək** | Uzun rejimdə Sea proqramı kimi işləyir; öz yaddaş ayırıcısı, istisnalar, mətnlər, siyahılar, lüğətlər, siniflər |
-| **Ekran** | VGA mətn rejimi 80×25, rənglər, sürüşdürmə, aparat kursoru, UTF-8 → ekran çevirməsi |
-| **Klaviatura** | PS/2, sorğu (polling) ilə, shift/caps, skan kodu cədvəli |
+| **Yükləyici** | BIOS boot sektoru (512 bayt), E820 yaddaş xəritəsi, A20, unreal rejim, çəkirdəyi 1 MB-a yükləmə, 4 GB eyniləşdirilmiş səhifə cədvəli, **uzun rejim (64 bit)**, **VESA 1024×768×32** |
+| **Çəkirdək** | Uzun rejimdə Sea proqramı kimi işləyir: öz yaddaş ayırıcısı, istisnalar, mətnlər, siyahılar, lüğətlər, siniflər |
+| **Qrafika** | Xətti kadr buferi: piksel, düzbucaqlı, qradient, çərçivə, blok köçürmə |
+| **Şrift** | **Öz şriftimiz** — 8×14 xana, 113 hərf, Azərbaycan hərfləri (ə ı ö ü ş ç ğ İ Ə) daxil |
+| **Masaüstü** | Qradientli fon, başlıq zolaqlı pəncərə, kölgə, tapaq (taskbar), "Başlat" düyməsi, canlı saat |
+| **Konsol** | Pəncərənin içində mətn terminalı: sürüşdürmə, rənglər, kursor |
+| **Siçan** | PS/2 siçan (sorğu ilə), öz kursor şəkli, fon bərpası |
+| **Klaviatura** | PS/2, shift/caps, skan kodu cədvəli |
 | **Disk** | ATA PIO (LBA28) oxuma/yazma, IDENTIFY, kəsməsiz rejim (nIEN) |
-| **SeaFS** | Öz qovluq sistemimiz: super blok, blok xəritəsi, inode cədvəli, qovluqlar, fayl oxuma/yazma, silmə, yollar |
-| **SeaPaket** | Paket anbarı diskdə; `paket siyahı`, `paket yüklə` — fayllar `/proqramlar/<ad>/`-a açılır |
-| **Qabıq** | 20-dən çox əmr (aşağıda), Azərbaycan və latın yazılışı |
-| **Saat** | CMOS real vaxt saatı (tarix və saat) |
+| **SeaFS** | Öz qovluq sistemimiz: super blok, blok xəritəsi, inode cədvəli, qovluqlar, fayllar |
+| **SeaPaket** | Paket anbarı diskdə; `paket siyahı`, `paket yüklə` → `/proqramlar/<ad>/` |
+| **Qabıq** | 25-dən çox əmr, Azərbaycan və latın yazılışı |
+| **Saat** | CMOS real vaxt saatı |
+
+Mətn rejimi (VGA 80×25) ehtiyat yol kimi saxlanılıb: VESA alınmasa, sistem yenə işləyir.
 
 ## Yığmaq və işə salmaq
 
 ```bash
-# disk obrazını yığ (repo kökündən)
-SEA_CILPAQ=1 ./sea-vm.exe seaos/qur.sea          # → seaos/seaos.img
+# bir addımda: çəkirdəyi kompilyasiya edib obraz yığır
+SEA_CILPAQ=1 ./sea-vm.exe seaos/qur.sea
 
-# VirtualBox-da işə sal və ekran şəklini çək
+# və ya iki addımda (kompilyator mənbəyindən asılı olmadan, daha sürətli)
+SEA_CILPAQ=1 ./seaos/sea-cilpaq.exe seaos/cekirdek/cekirdek.sea -o seaos/cekirdek.bin
+./sea-vm.exe seaos/qur_bin.sea
+
+# VirtualBox-da işə sal (pəncərə ilə, siçanı sınamaq üçün)
 powershell -ExecutionPolicy Bypass -File seaos/isle.ps1 -Pencere -Qalsin
 
-# avtomatik sınaq: əmrləri yazıb nəticəni şəkilə alır
+# avtomatik sınaq: əmrləri yazıb ekran şəklini çəkir
 powershell -ExecutionPolicy Bypass -File seaos/isle.ps1 -Yaz "format|ls|saat"
 ```
+
+Mühit dəyişənləri: `SEA_QRAFIKA=0` — mətn rejimində yığır; `SEA_CEKIRDEK=<fayl>` — başqa
+çəkirdək mənbəyi; `SEA_CEK_BIN=<fayl>` — hazır çəkirdək binarı.
 
 `seaos.img` adi xam disk obrazıdır: USB-yə yazıb real kompüterdə də işə salmaq olar
 (BIOS/Legacy rejimi lazımdır, UEFI hələ yoxdur).
@@ -60,12 +75,17 @@ Başqa:   əks <mətn>, hesabla 12 + 30, format
 | Fayl | Nə edir |
 |---|---|
 | `as16.sea` | x86 16/32 bitlik assembler (real rejim, qorunan rejimə keçid əmrləri) |
-| `yukleyici.sea` | Mərhələ 1 (MBR) və mərhələ 2 (E820, A20, unreal rejim, səhifə cədvəli, uzun rejim) |
+| `yukleyici.sea` | Mərhələ 1 (MBR) və mərhələ 2 (E820, A20, unreal rejim, səhifə cədvəli, VESA, uzun rejim) |
 | `xam.sea` | Xam (flat) binar yazıcı — PE/ELF başlığı olmadan |
-| `anbar.sea` | Paket anbarını yığır (kompüter tərəfdə) |
-| `qur.sea` | Hər şeyi yığıb `seaos.img` yaradır |
+| `obraz.sea` | Disk obrazını yığır (kompilyatordan asılı deyil) |
+| `anbar.sea` | Paket anbarını yığır |
+| `qur.sea` / `qur_bin.sea` | Bir addımlı / hazır binarla yığma |
 | `isle.ps1` | VirtualBox-da işə salır, klaviatura ilə əmr yazır, ekran şəkli çəkir |
 | `cekirdek/cekirdek.sea` | Çəkirdəyin girişi: ekran, klaviatura, qabıq, əmrlər |
+| `cekirdek/serif.sea` | **Şrift** — hər hərf naxış sətirləri ilə çəkilib |
+| `cekirdek/qrafika.sea` | Kadr buferi kitabxanası (piksel, düzbucaqlı, qradient, mətn) |
+| `cekirdek/pencere.sea` | Masaüstü, tapaq, pəncərə, qrafik konsol |
+| `cekirdek/sican.sea` | PS/2 siçan sürücüsü və kursor |
 | `cekirdek/disk.sea` | ATA PIO disk sürücüsü |
 | `cekirdek/seafs.sea` | SeaFS qovluq sistemi |
 | `cekirdek/paket.sea` | SeaPaket paket meneceri |
@@ -80,7 +100,7 @@ Başqa:   əks <mətn>, hesabla 12 + 30, format
 - iş vaxtını aparata bağlayır: yaddaş ayırıcısı fiziki yaddaşı birbaşa götürür,
   çıxış isə çəkirdəyin `__ekran_baytlar()` funksiyasına verilir (yəni `çap et` →
   Sea-da yazılmış ekran sürücüsü);
-- yeni aşağı səviyyəli funksiyalar əlavə olunur:
+- yeni aşağı səviyyəli funksiyalar:
 
 ```sea
 __oxu8/16/32/64(ünvan)          __yaz8/16/32/64(ünvan, dəyər)    # fiziki yaddaş
@@ -88,10 +108,13 @@ __io_oxu8/16/32(port)           __io_yaz8/16/32(port, dəyər)     # aparat port
 __dayan()   __kəs_aç()   __kəs_qapat()   __saat_tiki()   __idt_yüklə(ünvan)
 ```
 
-**Diqqət:** adı `__` ilə başlayan funksiyalar "xam söz" rejimindədir (bütün dəyərlər
-64 bitlik tam ədəddir) — orada mətn və siyahı işlətmək olmaz. Lüğətin dəyərləri də
-dinamik (etiketli) saxlanılır, ona görə `__yaz64()`-ə lüğət sahəsi yox, ədəd siyahısının
-elementi verilməlidir (SeaFS-də inode məhz buna görə siyahıdır).
+### İki tələ (sınaqdan çıxan dərslər)
+
+1. **`__` ilə başlayan funksiyalar "xam söz" rejimindədir** — bütün dəyərlər 64 bitlik
+   tam ədəddir, orada mətn və siyahı işlətmək olmaz.
+2. **Lüğətin dəyərləri dinamik (etiketli) saxlanılır** (`n` → `2n+1`), ona görə
+   `__yaz64()`, `__böl()` kimi aşağı səviyyəli funksiyalara lüğət sahəsi vermək olmaz.
+   SeaFS-də inode və şriftdə indeks cədvəli məhz buna görə **ədəd siyahısıdır**.
 
 ## Diskin düzülüşü
 
@@ -106,20 +129,24 @@ sektor 10240..   paket anbarı
 Yaddaş (uzun rejimdə):
 
 ```
-0x00500          boot məlumatı (ekran, yaddaş xəritəsi, çəkirdəyin ölçüsü)
+0x00500          boot məlumatı (ekran, kadr buferi, yaddaş xəritəsi)
 0x01000          BIOS E820 yaddaş xəritəsi
+0x30000          VESA məlumat blokları (yalnız yüklənmə vaxtı)
 0x70000          səhifə cədvəlləri (ilk 4 GB, 2 MB-lıq səhifələr)
 0x80000-0x9F000  stek
 0x100000         çəkirdək
 0x200000         disk/FS buferləri
+0x210000         fayl buferi (64 KB)
+0x220000         şrift cədvəli
+0x230000         siçan kursorunun altındakı piksellər
 0x1000000        yığın (heap) — 16 MB-dan yuxarı
 ```
 
 ## Növbəti mərhələlər
 
-1. **Kəsmələr (IDT, PIC):** klaviatura və taymer kəsmələri — sorğu əvəzinə.
-2. **Qrafika rejimi:** VESA kadr buferi, öz şriftimiz (Azərbaycan hərfləri ilə),
-   pəncərələr, siçan — "Windows görünüşü".
+1. **Kəsmələr (IDT, PIC):** klaviatura, siçan və taymer kəsmələri — sorğu əvəzinə.
+2. **Pəncərə idarəsi:** siçanla klikləmə, "Başlat" menyusu, pəncərənin yerdəyişməsi,
+   bir neçə pəncərə (konsolun məzmunu üçün simvol buferi lazımdır).
 3. **Sea proqramlarının icrası:** `seavm/vm.sea` çəkirdəyə salınsın ki, `/proqramlar`-dakı
    `.sea` faylları SeaOS-un içində işləsin.
 4. **Çoxməsələlilik:** proseslər, planlayıcı.

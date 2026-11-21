@@ -1,0 +1,41 @@
+# Kadr buferinin sınağı: qradient və rəngli düzbucaqlılar
+BM = 0x500
+
+funksiya __piksel(fb, sətir, x, y, r, g, b)
+    __yaz32(fb + y * sətir + x * 4, (r << 16) | (g << 8) | b)
+bitdi
+
+dəyişən rejim = __oxu32(BM + 48)
+dəyişən fb = __oxu64(BM + 8)
+dəyişən en = __oxu32(BM + 16)
+dəyişən hünd = __oxu32(BM + 20)
+dəyişən sətir = __oxu32(BM + 24)
+
+əgər rejim == 1 onda
+    dövr y = 0-dan hünd - 1-ə qədər
+        dövr x = 0-dan en - 1-ə qədər
+            __piksel(fb, sətir, x, y, __böl(x * 255, en), __böl(y * 255, hünd), 128)
+        bitdi
+    bitdi
+    # ağ çərçivə
+    dövr x = 0-dan en - 1-ə qədər
+        __piksel(fb, sətir, x, 0, 255, 255, 255)
+        __piksel(fb, sətir, x, hünd - 1, 255, 255, 255)
+    bitdi
+    # mavi kvadrat
+    dövr y = 100-dən 300-ə qədər
+        dövr x = 100-dən 400-ə qədər
+            __piksel(fb, sətir, x, y, 30, 90, 200)
+        bitdi
+    bitdi
+yoxsa
+    # mətn rejimi: ekrana "QRAFIKA YOXDUR"
+    dəyişən m = mətn_baytları("QRAFIKA REJIMI ALINMADI")
+    dövr i = 0-dan uzunluq(m) - 1-ə qədər
+        __yaz16(0xB8000 + i * 2, m[i] | 0x4F00)
+    bitdi
+bitdi
+
+nə qədər ki doğru
+    __dayan()
+bitdi

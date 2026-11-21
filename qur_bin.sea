@@ -1,0 +1,23 @@
+# ===============================================================
+#  Hazır çəkirdək binarından disk obrazı yığır (kompilyatorsuz)
+#
+#     SEA_CILPAQ=1 ./seaos/sea-cilpaq.exe seaos/cekirdek/cekirdek.sea -o seaos/cekirdek.bin
+#     ./sea-vm.exe seaos/qur_bin.sea
+# ===============================================================
+yüklə "obraz"
+
+dəyişən t0 = millis()
+dəyişən bin = "seaos/cekirdek.bin"
+əgər mühit("SEA_CEK_BIN") != boş onda bin = mühit("SEA_CEK_BIN")
+dəyişən qrafika = mühit("SEA_QRAFIKA") != "0"
+
+əgər deyil fayl_var(bin) onda
+    çap et "XƏTA: ${bin} yoxdur. Əvvəlcə çəkirdəyi yığın:"
+    çap et "  SEA_CILPAQ=1 ./seaos/sea-cilpaq.exe seaos/cekirdek/cekirdek.sea -o ${bin}"
+    çıx(1)
+bitdi
+
+çap et "SeaOS yığılır (hazır çəkirdəklə)..."
+dəyişən çəkirdək = mətn_baytları(fayl_oxu(bin))
+dəyişən ölçü = obraz_qur(çəkirdək, qrafika, "seaos/seaos.img")
+çap et "Hazırdır: seaos/seaos.img (${aşağı_yuvarla(ölçü / 1024)} KB, ${millis() - t0} ms)"

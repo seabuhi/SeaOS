@@ -1,0 +1,81 @@
+# ===============================================================
+#  SeaOS disk obrazını yığan modul
+#
+#  Çəkirdəyin maşın kodu hazır olandan sonra işləyir: yükləyicinin iki
+#  mərhələsini qurur, hamısını bir obraza yığır, SeaFS sahəsini və paket
+#  anbarını əlavə edir. Kompilyatordan asılı deyil — ona görə çəkirdəyi
+#  ayrıca (sea-yerli ilə) yığıb buradan obraz düzəltmək olur.
+#
+#  Disk düzülüşü:
+#     0            boot sektoru
+#     1..48        2-ci mərhələ
+#     49..         çəkirdək
+#     2048..       SeaFS (4 MB)
+#     10240..      paket anbarı
+# ===============================================================
+yüklə "yukleyici"
+yüklə "anbar"
+
+SEAFS_SEKTOR = 2048
+PAKET_SEKTOR = 10240
+DİSK_SEKTOR = 12288                       # 6 MB
+
+funksiya böl_yuxarı(a, b) => aşağı_yuvarla((a + b - 1) / b)
+
+# Faylı sıfırlarla hədəf bayta qədər uzadır (64 KB-lıq parçalarla)
+funksiya obraz_doldur(yol, indi, hədəf)
+    dəyişən parça = bayt(0) * 65536
+    dəyişən n = indi
+    nə qədər ki n + 65536 <= hədəf
+        fayl_əlavə(yol, parça)
+        n += 65536
+    bitdi
+    əgər n < hədəf onda
+        fayl_əlavə(yol, bayt(0) * (hədəf - n))
+        n = hədəf
+    bitdi
+    qaytar n
+bitdi
+
+# çəkirdək: bayt siyahısı; qrafika: VESA rejimi açılsınmı
+funksiya obraz_qur(çəkirdək, qrafika, yol)
+    dəyişən çək_sektor = böl_yuxarı(uzunluq(çəkirdək), 512)
+    çap et "  çəkirdək : ${uzunluq(çəkirdək)} bayt (${çək_sektor} sektor)"
+
+    dəyişən m1 = mərhələ1()
+    dəyişən m2 = mərhələ2(çək_sektor, qrafika)
+    çap et "  mərhələ 1: ${uzunluq(m1)} bayt"
+    çap et "  mərhələ 2: ${uzunluq(m2)} bayt"
+
+    dəyişən obraz = []
+    hər x içində m1
+        obraz.əlavə_et(x)
+    bitdi
+    hər x içində m2
+        obraz.əlavə_et(x)
+    bitdi
+    nə qədər ki uzunluq(obraz) < (1 + M2_SEKTOR) * 512
+        obraz.əlavə_et(0)
+    bitdi
+    hər x içində çəkirdək
+        obraz.əlavə_et(x)
+    bitdi
+
+    # Yükləyici 64 sektorluq parçalarla oxuyur: sonda artıq sektorlar olmalıdır
+    dəyişən lazım = ((1 + M2_SEKTOR) + böl_yuxarı(çək_sektor, PARÇA_SEKTOR) * PARÇA_SEKTOR) * 512
+    nə qədər ki uzunluq(obraz) < lazım
+        obraz.əlavə_et(0)
+    bitdi
+    nə qədər ki uzunluq(obraz) % 512 != 0
+        obraz.əlavə_et(0)
+    bitdi
+
+    fayl_yaz(yol, obraz)
+    dəyişən var_bayt = uzunluq(obraz)
+    var_bayt = obraz_doldur(yol, var_bayt, PAKET_SEKTOR * 512)
+    dəyişən anbar = anbar_qur("seaos/paketler")
+    fayl_əlavə(yol, anbar)
+    var_bayt += uzunluq(anbar)
+    var_bayt = obraz_doldur(yol, var_bayt, DİSK_SEKTOR * 512)
+    qaytar var_bayt
+bitdi

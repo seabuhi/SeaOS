@@ -42,6 +42,8 @@ J_O = 0
 J_NO = 1
 J_C = 2
 J_NC = 3
+J_B = 2            # isaresiz: kicikdir
+J_AE = 3           # isaresiz: boyuk ve ya beraber
 J_Z = 4
 J_NZ = 5
 J_BE = 6
@@ -231,6 +233,16 @@ sinif As16
         bu.m16(r, disp)
     bitdi
 
+    funksiya yüklə8_m(r, disp)               # mov r8, [disp16]
+        bu.b(0x8A)
+        bu.m16(r, disp)
+    bitdi
+
+    funksiya yaz8_m(disp, r)                 # mov [disp16], r8
+        bu.b(0x88)
+        bu.m16(r, disp)
+    bitdi
+
     funksiya yüklə_m(r, disp)                # mov r16, [disp16]
         bu.b(0x8B)
         bu.m16(r, disp)
@@ -367,6 +379,19 @@ sinif As16
 
     funksiya pop(r)
         bu.b(0x58 + (r & 7))
+    bitdi
+
+    funksiya push_seq(sr)                    # push es/cs/ss/ds
+        əgər sr == ES onda bu.b(0x06)
+        əgər sr == CS onda bu.b(0x0E)
+        əgər sr == SS onda bu.b(0x16)
+        əgər sr == DS onda bu.b(0x1E)
+    bitdi
+
+    funksiya pop_seq(sr)                     # pop es/ss/ds
+        əgər sr == ES onda bu.b(0x07)
+        əgər sr == SS onda bu.b(0x17)
+        əgər sr == DS onda bu.b(0x1F)
     bitdi
 
     funksiya pusha() => bu.b(0x60)

@@ -1,0 +1,137 @@
+# ===============================================================
+#  SeaOS qrafika kitabxanası — kadr buferinə birbaşa çəkir
+#
+#  Yükləyici VESA ilə 32 bitlik xətti kadr buferi qurur; burada
+#  piksel, düzbucaqlı, qradient, çərçivə və mətn çəkmək var.
+#  Rəng bir ədəddir: 0xRRGGBB.
+# ===============================================================
+yüklə "serif"
+
+qr_var = yalan
+qr_fb = 0
+qr_en = 0
+qr_hünd = 0
+qr_sətir = 0
+
+funksiya qr_başla(bm)
+    əgər __oxu32(bm + 48) != 1 onda qaytar yalan
+    qr_fb = __oxu64(bm + 8)
+    qr_en = __oxu32(bm + 16)
+    qr_hünd = __oxu32(bm + 20)
+    qr_sətir = __oxu32(bm + 24)
+    qr_var = doğru
+    şrift_qur()
+    qaytar doğru
+bitdi
+
+funksiya qr_piksel(x, y, rəng)
+    əgər x < 0 və_ya y < 0 və_ya x >= qr_en və_ya y >= qr_hünd onda qaytar boş
+    __yaz32(qr_fb + y * qr_sətir + x * 4, rəng)
+bitdi
+
+# Düzbucaqlını doldurur
+funksiya qr_doldur(x, y, en, hünd, rəng)
+    dəyişən x1 = x
+    dəyişən y1 = y
+    əgər x1 < 0 onda x1 = 0
+    əgər y1 < 0 onda y1 = 0
+    dəyişən x2 = x + en
+    dəyişən y2 = y + hünd
+    əgər x2 > qr_en onda x2 = qr_en
+    əgər y2 > qr_hünd onda y2 = qr_hünd
+    dövr yy = y1-dan y2 - 1-ə qədər
+        dəyişən sıra = qr_fb + yy * qr_sətir + x1 * 4
+        dövr xx = 0-dan x2 - x1 - 1-ə qədər
+            __yaz32(sıra + xx * 4, rəng)
+        bitdi
+    bitdi
+bitdi
+
+# Şaquli qradient (yuxarıdan aşağı)
+funksiya qr_qradient(x, y, en, hünd, üst, alt)
+    dəyişən r1 = (üst >> 16) & 255
+    dəyişən g1 = (üst >> 8) & 255
+    dəyişən b1 = üst & 255
+    dəyişən r2 = (alt >> 16) & 255
+    dəyişən g2 = (alt >> 8) & 255
+    dəyişən b2 = alt & 255
+    dövr i = 0-dan hünd - 1-ə qədər
+        dəyişən r = r1 + __böl((r2 - r1) * i, hünd)
+        dəyişən g = g1 + __böl((g2 - g1) * i, hünd)
+        dəyişən b = b1 + __böl((b2 - b1) * i, hünd)
+        qr_doldur(x, y + i, en, 1, (r << 16) | (g << 8) | b)
+    bitdi
+bitdi
+
+funksiya qr_çərçivə(x, y, en, hünd, rəng)
+    qr_doldur(x, y, en, 1, rəng)
+    qr_doldur(x, y + hünd - 1, en, 1, rəng)
+    qr_doldur(x, y, 1, hünd, rəng)
+    qr_doldur(x + en - 1, y, 1, hünd, rəng)
+bitdi
+
+# Sahəni şaquli köçürür (sürüşdürmə üçün): mənbə y2, hədəf y1
+funksiya qr_köçür(x, y1, y2, en, hünd)
+    dövr i = 0-dan hünd - 1-ə qədər
+        dəyişən m = qr_fb + (y2 + i) * qr_sətir + x * 4
+        dəyişən h = qr_fb + (y1 + i) * qr_sətir + x * 4
+        dövr k = 0-dan __böl(en, 2) - 1-ə qədər
+            __yaz64(h + k * 8, __oxu64(m + k * 8))
+        bitdi
+        əgər __qalıq(en, 2) == 1 onda __yaz32(h + (en - 1) * 4, __oxu32(m + (en - 1) * 4))
+    bitdi
+bitdi
+
+# Bir hərf çəkir (fon < 0 — şəffaf)
+funksiya qr_hərf(x, y, kod, rəng, fon)
+    dəyişən yer = şrift_yeri(kod)
+    dövr r = 0-dan ŞRİFT_HÜND - 1-ə qədər
+        dəyişən bit = __oxu8(yer + r)
+        dəyişən sıra = qr_fb + (y + r) * qr_sətir + x * 4
+        əgər y + r >= 0 və y + r < qr_hünd onda
+            dövr c = 0-dan ŞRİFT_EN - 1-ə qədər
+                əgər (bit & (128 >> c)) != 0 onda
+                    __yaz32(sıra + c * 4, rəng)
+                yoxsa əgər fon >= 0 onda
+                    __yaz32(sıra + c * 4, fon)
+                bitdi
+            bitdi
+        bitdi
+    bitdi
+bitdi
+
+# UTF-8 mətni çəkir, sonuncu x mövqeyini qaytarır
+funksiya qr_mətn(x, y, m, rəng, fon)
+    dəyişən b = mətn_baytları(m)
+    dəyişən i = 0
+    dəyişən cx = x
+    nə qədər ki i < uzunluq(b)
+        dəyişən c = b[i]
+        dəyişən kod = c
+        əgər c < 128 onda
+            i += 1
+        yoxsa əgər c >= 0xC0 və c < 0xE0 və i + 1 < uzunluq(b) onda
+            kod = ((c & 0x1F) << 6) | (b[i + 1] & 0x3F)
+            i += 2
+        yoxsa əgər c >= 0xE0 və i + 2 < uzunluq(b) onda
+            kod = ((c & 0x0F) << 12) | ((b[i + 1] & 0x3F) << 6) | (b[i + 2] & 0x3F)
+            i += 3
+        yoxsa
+            i += 1
+            kod = 63
+        bitdi
+        qr_hərf(cx, y, kod, rəng, fon)
+        cx += ŞRİFT_EN
+    bitdi
+    qaytar cx
+bitdi
+
+# Mətnin piksel eni (UTF-8 simvollarını sayır)
+funksiya qr_mətn_eni(m)
+    dəyişən b = mətn_baytları(m)
+    dəyişən say = 0
+    dövr i = 0-dan uzunluq(b) - 1-ə qədər
+        əgər (b[i] & 0xC0) != 0x80 onda say += 1
+    bitdi
+    qaytar say * ŞRİFT_EN
+bitdi

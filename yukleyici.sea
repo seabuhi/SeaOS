@@ -36,6 +36,9 @@ BM_E820_ÜNVAN = 36
 BM_ÇƏK_SEKTOR = 40
 BM_SÜRÜCÜ = 44
 BM_REJİM = 48                  # 0 = mətn, 1 = qrafika
+BM_VBE = 52                    # seçilmiş VESA rejiminin nömrəsi
+VBE_İNFO = 0x3000              # VbeInfoBlock üçün seqment (0x30000)
+VBE_REJİM_İNFO = 0x3100        # ModeInfoBlock üçün seqment (0x31000)
 
 # ===============================================================
 #  Mərhələ 1 — MBR (512 bayt)
@@ -121,7 +124,7 @@ bitdi
 #  Mərhələ 2 — real rejim → uzun rejim
 #  çəkirdək_sektor: çəkirdəyin disk sektorlarının sayı
 # ===============================================================
-funksiya mərhələ2(çəkirdək_sektor)
+funksiya mərhələ2(çəkirdək_sektor, qrafika = yalan)
     dəyişən a = As16(M2_YER)
     dəyişən q = As64Kiçik(a)
     dəyişən parça_say = (çəkirdək_sektor + PARÇA_SEKTOR - 1) / PARÇA_SEKTOR
@@ -249,9 +252,141 @@ funksiya mərhələ2(çəkirdək_sektor)
     a.cmp_i16(BX, 0x6000)
     a.jcc(J_NZ, "pd_dövr")
 
+    # ---------- VESA qrafika rejimi (1024x768x32, xətti kadr buferi) ----------
+    #  Ən sonda edilir: rejim dəyişəndən sonra BIOS-un mətn çıxışı görünmür.
+    əgər qrafika onda
+        a.mov_ünvan(SI, "m_vesa")
+        a.call("yaz")
+        a.yaz_m_i32(BOOT_MƏLUMAT + BM_REJİM, 0)
+        # VbeInfoBlock: imza "VBE2", sonra AX=4F00
+        a.mov_i16(AX, VBE_İNFO)
+        a.mov_seq(ES, AX)
+        a.mov_i16(DI, 0)
+        a.mov_seq(DS, AX)
+        a.yaz_m_i16(0, 0x4256)                  # "VB"
+        a.yaz_m_i16(2, 0x3245)                  # "E2"
+        a.mov_i16(AX, 0x4F00)
+        a.int_(0x10)
+        a.cmp_i16(AX, 0x004F)
+        a.jcc(J_NZ, "vbe_yox")
+        # rejim siyahısının göstəricisi: [14] ofset, [16] seqment
+        a.yüklə_m(SI, 14)
+        a.yüklə_m(BX, 16)
+        a.mov_seq(DS, BX)
+
+        a.etiket("rejim_dövrü")
+        a.mov(BX, SI)
+        a.yüklə_bx(CX)                          # cx = rejim nömrəsi
+        a.cmp_i16(CX, 0xFFFF)
+        a.jcc(J_Z, "vbe_son")
+        a.add_i16(SI, 2)
+        # rejim haqqında məlumat: ES:DI = 0x3100:0, AX = 4F01
+        a.push_seq(DS)
+        a.push(SI)
+        a.push(CX)
+        a.mov_i16(AX, VBE_REJİM_İNFO)
+        a.mov_seq(ES, AX)
+        a.mov_i16(DI, 0)
+        a.mov_i16(AX, 0x4F01)
+        a.int_(0x10)
+        a.pop(CX)
+        a.pop(SI)
+        a.pop_seq(DS)
+        a.cmp_i16(AX, 0x004F)
+        a.jcc(J_NZ, "rejim_dövrü")
+
+        # ModeInfoBlock-u oxu (DS = 0x3100)
+        a.push_seq(DS)
+        a.mov_i16(AX, VBE_REJİM_İNFO)
+        a.mov_seq(DS, AX)
+        a.yüklə_m(AX, 0)                        # atributlar
+        a.and_i16(AX, 0x80)                     # xətti kadr buferi varmı
+        a.jcc(J_Z, "rejim_sonrakı")
+        a.yüklə8_m(AL, 25)                      # bir pikselin bitləri
+        a.alu_i8(A_CMP, AL, 32)
+        a.jcc(J_NZ, "rejim_sonrakı")
+        a.yüklə_m(AX, 18)                       # en
+        a.cmp_i16(AX, 640)
+        a.jcc(J_B, "rejim_sonrakı")
+        a.yüklə_m(BX, 20)                       # hündürlük
+        a.cmp_i16(BX, 480)
+        a.jcc(J_B, "rejim_sonrakı")
+        a.yüklə_m(DX, 16)                       # sətrin baytları (pitch)
+        a.yüklə_m(DI, 40)                       # kadr buferi (aşağı söz)
+        a.yüklə_m(BP, 42)                       # kadr buferi (yuxarı söz)
+        a.pop_seq(DS)
+        # indi DS = rejim siyahısının seqmenti; boot məlumatı üçün DS = 0 lazımdır
+        a.push_seq(DS)
+        a.push(SI)
+        a.push(AX)
+        a.mov_i16(SI, 0)
+        a.mov_seq(DS, SI)
+        a.pop(AX)
+        # artıq rejim seçilibsə, yalnız 1024x768 onu əvəz edir
+        a.yüklə_m(SI, BOOT_MƏLUMAT + BM_REJİM)
+        a.cmp_i16(SI, 0)
+        a.jcc(J_Z, "rejim_qəbul")
+        a.cmp_i16(AX, 1024)
+        a.jcc(J_NZ, "rejim_bərpa")
+        a.cmp_i16(BX, 768)
+        a.jcc(J_NZ, "rejim_bərpa")
+        a.etiket("rejim_qəbul")
+        a.yaz_m(BOOT_MƏLUMAT + BM_EN, AX)
+        a.yaz_m_i16(BOOT_MƏLUMAT + BM_EN + 2, 0)
+        a.yaz_m(BOOT_MƏLUMAT + BM_HÜND, BX)
+        a.yaz_m_i16(BOOT_MƏLUMAT + BM_HÜND + 2, 0)
+        a.yaz_m(BOOT_MƏLUMAT + BM_SƏTİR, DX)
+        a.yaz_m_i16(BOOT_MƏLUMAT + BM_SƏTİR + 2, 0)
+        a.yaz_m_i16(BOOT_MƏLUMAT + BM_BİT, 32)
+        a.yaz_m_i16(BOOT_MƏLUMAT + BM_BİT + 2, 0)
+        a.yaz_m(BOOT_MƏLUMAT + BM_EKRAN, DI)
+        a.yaz_m(BOOT_MƏLUMAT + BM_EKRAN + 2, BP)
+        a.yaz_m_i32(BOOT_MƏLUMAT + BM_EKRAN + 4, 0)
+        a.yaz_m(BOOT_MƏLUMAT + BM_VBE, CX)
+        a.yaz_m_i16(BOOT_MƏLUMAT + BM_VBE + 2, 0)
+        a.yaz_m_i16(BOOT_MƏLUMAT + BM_REJİM, 1)
+        a.cmp_i16(AX, 1024)
+        a.jcc(J_NZ, "rejim_bərpa")
+        a.cmp_i16(BX, 768)
+        a.jcc(J_NZ, "rejim_bərpa")
+        a.pop(SI)
+        a.pop_seq(DS)
+        a.jmp("vbe_son")                        # ən yaxşısı tapıldı
+
+        a.etiket("rejim_bərpa")
+        a.pop(SI)
+        a.pop_seq(DS)
+        a.jmp("rejim_dövrü")
+
+        a.etiket("rejim_sonrakı")
+        a.pop_seq(DS)
+        a.jmp("rejim_dövrü")
+
+        a.etiket("vbe_son")
+        a.mov_i16(AX, 0)
+        a.mov_seq(DS, AX)
+        a.yüklə_m(AX, BOOT_MƏLUMAT + BM_REJİM)
+        a.cmp_i16(AX, 0)
+        a.jcc(J_Z, "vbe_yox")
+        # rejimi qur: AX = 4F02, BX = rejim | 0x4000 (xətti kadr buferi)
+        a.yüklə_m(BX, BOOT_MƏLUMAT + BM_VBE)
+        a.or_i16(BX, 0x4000)
+        a.mov_i16(AX, 0x4F02)
+        a.int_(0x10)
+        a.cmp_i16(AX, 0x004F)
+        a.jcc(J_Z, "vbe_hazır")
+        a.yaz_m_i32(BOOT_MƏLUMAT + BM_REJİM, 0)     # alınmadı: mətn rejimi qalır
+        a.etiket("vbe_yox")
+        a.mov_i16(AX, 0)
+        a.mov_seq(DS, AX)
+        a.etiket("vbe_hazır")
+    bitdi
+
     # ---------- uzun rejimə keçid ----------
-    a.mov_ünvan(SI, "m_uzun")
-    a.call("yaz")
+    əgər deyil qrafika onda
+        a.mov_ünvan(SI, "m_uzun")
+        a.call("yaz")
+    bitdi
     a.cli()
     a.lgdt("gdt64_desk")
     a.mov_e_i32(AX, SƏH_CƏDVƏL)
@@ -370,6 +505,11 @@ funksiya mərhələ2(çəkirdək_sektor)
     a.b(0)
     a.etiket("m_səhifə")
     a.mətn_yaz(" sehife cedveli")
+    a.b(13)
+    a.b(10)
+    a.b(0)
+    a.etiket("m_vesa")
+    a.mətn_yaz("VESA qrafika rejimi...")
     a.b(13)
     a.b(10)
     a.b(0)

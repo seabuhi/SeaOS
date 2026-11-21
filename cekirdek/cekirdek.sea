@@ -15,6 +15,8 @@
 yüklə "disk"
 yüklə "seafs"
 yüklə "paket"
+yüklə "pencere"
+yüklə "sican"
 
 # ---------------- boot məlumatı (yükləyici 0x500-ə yazır) ----------------
 BM = 0x500
@@ -131,26 +133,43 @@ funksiya __az_hərf(kod)
     qaytar 63                               # ?
 bitdi
 
+# Bir simvolu ekrana verir: qrafika rejimində pəncərənin konsoluna,
+# mətn rejimində isə birbaşa VGA xanasına
+funksiya ekran_simvol(kod)
+    əgər qr_var onda
+        kons_simvol(kod)
+    yoxsa
+        __simvol_yaz(__az_hərf_lazım(kod))
+    bitdi
+bitdi
+
+# Mətn rejimində Azərbaycan hərfləri latın qarşılığı ilə göstərilir
+funksiya __az_hərf_lazım(kod)
+    əgər kod < 128 onda qaytar kod
+    qaytar __az_hərf(kod)
+bitdi
+
 # İş vaxtı bütün çıxışı buradan keçirir (çap et → bu funksiya)
 funksiya __ekran_baytlar(p, n)
+    sıçan_sil()
     dəyişən i = 0
     nə qədər ki i < n
         dəyişən c = __oxu8(p + i)
         əgər c < 128 onda
-            __simvol_yaz(c)
+            ekran_simvol(c)
             i += 1
         yoxsa əgər c >= 0xC0 və c < 0xE0 və i + 1 < n onda
-            __simvol_yaz(__az_hərf(((c & 0x1F) << 6) | (__oxu8(p + i + 1) & 0x3F)))
+            ekran_simvol(((c & 0x1F) << 6) | (__oxu8(p + i + 1) & 0x3F))
             i += 2
         yoxsa əgər c >= 0xE0 və c < 0xF0 və i + 2 < n onda
-            dəyişən k3 = ((c & 0x0F) << 12) | ((__oxu8(p + i + 1) & 0x3F) << 6) | (__oxu8(p + i + 2) & 0x3F)
-            __simvol_yaz(__az_hərf(k3))
+            ekran_simvol(((c & 0x0F) << 12) | ((__oxu8(p + i + 1) & 0x3F) << 6) | (__oxu8(p + i + 2) & 0x3F))
             i += 3
         yoxsa
             i += 1
         bitdi
     bitdi
-    __kursor()
+    əgər deyil qr_var onda __kursor()
+    sıçan_çək()
     qaytar 0
 bitdi
 
@@ -240,7 +259,7 @@ funksiya simvol_gözlə()
     nə qədər ki doğru
         dəyişən st = __io_oxu8(0x64)
         əgər (st & 1) != 0 və (st & 0x20) != 0 onda
-            __io_oxu8(0x60)                 # siçan baytı — atılır
+            sıçan_bayt(__io_oxu8(0x60))     # siçanın paket baytı
         yoxsa əgər (st & 1) != 0 onda
             dəyişən s = __io_oxu8(0x60)
             əgər s == 0xE0 onda
@@ -267,19 +286,19 @@ funksiya sətir_oxu()
     nə qədər ki doğru
         dəyişən k = simvol_gözlə()
         əgər k == 10 onda
-            __simvol_yaz(10)
-            __kursor()
+            ekran_simvol(10)
+            əgər deyil qr_var onda __kursor()
             qaytar s
         yoxsa əgər k == 8 onda
             əgər uzunluq(s) > 0 onda
                 s = s.kəs(0, uzunluq(s) - 1)
-                __simvol_yaz(8)
-                __kursor()
+                ekran_simvol(8)
+                əgər deyil qr_var onda __kursor()
             bitdi
         yoxsa əgər k >= 32 onda
             s += simvol(k)
-            __simvol_yaz(k)
-            __kursor()
+            ekran_simvol(k)
+            əgər deyil qr_var onda __kursor()
         bitdi
     bitdi
 bitdi
@@ -292,9 +311,14 @@ bitdi
 
 funksiya rənglə(r)
     __ekran_rəng = r
+    əgər qr_var onda kons_rəng = rəng_rgb(r)
 bitdi
 
 funksiya ekranı_təmizlə()
+    əgər qr_var onda
+        kons_təmizlə()
+        qaytar boş
+    bitdi
     dövr i = 0-dan EN * HÜND - 1-ə qədər
         __xana_yaz(i, 32, __ekran_rəng)
     bitdi
@@ -326,6 +350,7 @@ funksiya ekran_kodları(mətn)
 bitdi
 
 funksiya başlıq_çək(mətn)
+    əgər qr_var onda qaytar boş
     dövr i = 0-dan EN - 1-ə qədər
         __xana_yaz(i, 32, RƏNG_BAŞLIQ)
     bitdi
@@ -438,7 +463,7 @@ bitdi
 funksiya haqqında_göstər()
     göstər("")
     rənglə(RƏNG_MAVİ)
-    göstər("   SeaOS 0.1 — Sea dilində yazılmış əməliyyat sistemi")
+    göstər("   SeaOS 0.2 — Sea dilində yazılmış əməliyyat sistemi")
     rənglə(RƏNG_BOZ)
     göstər("   Çəkirdək, yükləyici, sürücülər, qabıq: hamısı Sea-da.")
     göstər("   Nə C, nə assembler, nə kitabxana — sıfırdan özümüzün.")
@@ -446,7 +471,11 @@ funksiya haqqında_göstər()
     göstər("   Çəkirdəyin ölçüsü : ${__oxu32(BM + BM_ÇƏK_SEKTOR) * 512} bayt")
     göstər("   Yaddaş            : ${__böl(yaddaş_cəmi(), 1048576)} MB")
     göstər("   Boot sürücüsü     : ${onaltılıq(__oxu32(BM + BM_SÜRÜCÜ))}")
-    göstər("   Ekran             : ${__oxu32(BM + BM_EN)}x${__oxu32(BM + BM_HÜND)} mətn rejimi")
+    əgər qr_var onda
+        göstər("   Ekran             : ${qr_en}x${qr_hünd} qrafika (32 bit), öz şriftimizlə")
+    yoxsa
+        göstər("   Ekran             : ${__oxu32(BM + BM_EN)}x${__oxu32(BM + BM_HÜND)} mətn rejimi")
+    bitdi
     göstər("")
 bitdi
 
@@ -646,8 +675,12 @@ funksiya əmri_işlət(sətir)
     əgər əmr == "kömək" və_ya əmr == "komek" və_ya əmr == "?" onda
         kömək_göstər()
     yoxsa əgər əmr == "təmizlə" və_ya əmr == "temizle" onda
-        ekranı_təmizlə()
-        başlıq_çək("SeaOS 0.1   —   Sea dilində yazılmış əməliyyat sistemi")
+        əgər qr_var onda
+            masaüstü_qur("SeaOS Qabığı  —  sea")
+        yoxsa
+            ekranı_təmizlə()
+            başlıq_çək("SeaOS 0.2   —   Sea dilində yazılmış əməliyyat sistemi")
+        bitdi
     yoxsa əgər əmr == "saat" və_ya əmr == "vaxt" onda
         göstər(saat_mətni())
     yoxsa əgər əmr == "yaddaş" və_ya əmr == "yaddas" onda
@@ -709,13 +742,22 @@ bitdi
 klaviatura_hazırla()
 klaviatura_oyat()
 __ata_kəsməsiz()
-ekranı_təmizlə()
-başlıq_çək("SeaOS 0.1   —   Sea dilində yazılmış əməliyyat sistemi")
+əgər qr_başla(BM) onda
+    masaüstü_qur("SeaOS Qabığı  —  sea")
+    sıçan_başla()
+yoxsa
+    ekranı_təmizlə()
+    başlıq_çək("SeaOS 0.2   —   Sea dilində yazılmış əməliyyat sistemi")
+bitdi
 rənglə(RƏNG_YAŞIL)
 göstər("")
 göstər("  Çəkirdək uzun rejimdə (64 bit) işə düşdü.")
 rənglə(RƏNG_BOZ)
-göstər("  Yaddaş: ${__böl(yaddaş_cəmi(), 1048576)} MB   Ekran: mətn rejimi 80x25")
+əgər qr_var onda
+    göstər("  Yaddaş: ${__böl(yaddaş_cəmi(), 1048576)} MB   Ekran: ${qr_en}x${qr_hünd} qrafika, öz şriftimizlə")
+yoxsa
+    göstər("  Yaddaş: ${__böl(yaddaş_cəmi(), 1048576)} MB   Ekran: mətn rejimi 80x25")
+bitdi
 fs_var = sf_bağla()
 əgər fs_var onda
     göstər("  SeaFS tapıldı: ${sb_bloklar} blok, ${sf_boş_bloklar()} boş.")
@@ -726,6 +768,7 @@ göstər("  'kömək' yazıb Enter basın.")
 göstər("")
 
 nə qədər ki doğru
+    əgər qr_var onda saat_çək()
     rənglə(RƏNG_YAŞIL)
     yaz("sea> ")
     __os_boşalt()

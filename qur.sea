@@ -1,93 +1,28 @@
 # ===============================================================
 #  SeaOS-u yığan skript — özü də Sea dilində
 #
-#  1. Çəkirdəyi çılpaq (OS-suz) rejimdə maşın koduna çevirir
-#  2. Yükləyicinin iki mərhələsini maşın koduna çevirir
-#  3. Hamısını bir disk obrazına (seaos.img) yığır
-#
-#  İşə salmaq (repo kökündən):
+#  Çəkirdəyi çılpaq (OS-suz) rejimdə maşın koduna çevirir və disk
+#  obrazına yığır:
 #     SEA_CILPAQ=1 ./sea-vm.exe seaos/qur.sea
+#
+#  Çəkirdək artıq yığılıbsa (sea-yerli ilə), kompilyatorsuz da olar:
+#     ./sea-vm.exe seaos/qur_bin.sea
 # ===============================================================
-yüklə "yukleyici"
-yüklə "anbar"
+yüklə "obraz"
 yüklə "../yerli/x64_kompilyator"
-
-funksiya böl_yuxarı(a, b) => aşağı_yuvarla((a + b - 1) / b)
 
 dəyişən t0 = millis()
 çap et "SeaOS yığılır..."
 
-# ---------- 1. çəkirdək ----------
 əgər deyil ÇILPAQ onda
     çap et "XƏTA: SEA_CILPAQ=1 mühit dəyişəni qoyulmalıdır (çılpaq metal rejimi)"
     çıx(1)
 bitdi
 
 dəyişən çək_fayl = "seaos/cekirdek/cekirdek.sea"
+əgər mühit("SEA_CEKIRDEK") != boş onda çək_fayl = mühit("SEA_CEKIRDEK")
+dəyişən qrafika = mühit("SEA_QRAFIKA") != "0"
+
 dəyişən çəkirdək = yerli_kompilyasiya(fayl_oxu(çək_fayl), çək_fayl)
-dəyişən çək_sektor = böl_yuxarı(uzunluq(çəkirdək), 512)
-çap et "  çəkirdək : ${uzunluq(çəkirdək)} bayt (${çək_sektor} sektor)"
-
-# ---------- 2. yükləyici ----------
-dəyişən m1 = mərhələ1()
-dəyişən m2 = mərhələ2(çək_sektor)
-çap et "  mərhələ 1: ${uzunluq(m1)} bayt"
-çap et "  mərhələ 2: ${uzunluq(m2)} bayt"
-
-# ---------- 3. disk obrazı ----------
-dəyişən obraz = []
-hər x içində m1
-    obraz.əlavə_et(x)
-bitdi
-hər x içində m2
-    obraz.əlavə_et(x)
-bitdi
-nə qədər ki uzunluq(obraz) < (1 + M2_SEKTOR) * 512
-    obraz.əlavə_et(0)
-bitdi
-hər x içində çəkirdək
-    obraz.əlavə_et(x)
-bitdi
-
-# Yükləyici parçaları 64 sektorluq bloklarla oxuyur: sonda artıq sektorlar olmalıdır
-dəyişən lazım = ((1 + M2_SEKTOR) + böl_yuxarı(çək_sektor, PARÇA_SEKTOR) * PARÇA_SEKTOR) * 512
-nə qədər ki uzunluq(obraz) < lazım
-    obraz.əlavə_et(0)
-bitdi
-nə qədər ki uzunluq(obraz) % 512 != 0
-    obraz.əlavə_et(0)
-bitdi
-
-fayl_yaz("seaos/seaos.img", obraz)
-
-# ---------- 4. SeaFS sahəsi və paket anbarı ----------
-#  2048..10239  SeaFS (4 MB, boş — ilk işə salışda 'format' ilə qurulur)
-#  10240..      paket anbarı
-SEAFS_SEKTOR = 2048
-PAKET_SEKTOR = 10240
-DİSK_SEKTOR = 12288                       # 6 MB
-
-dəyişən var_bayt = uzunluq(obraz)
-
-# Faylı sıfırlarla hədəf bayta qədər uzadır (64 KB-lıq parçalarla — sürətli olsun deyə)
-funksiya doldur(indi, hədəf)
-    dəyişən parça = bayt(0) * 65536
-    dəyişən n = indi
-    nə qədər ki n + 65536 <= hədəf
-        fayl_əlavə("seaos/seaos.img", parça)
-        n += 65536
-    bitdi
-    əgər n < hədəf onda
-        fayl_əlavə("seaos/seaos.img", bayt(0) * (hədəf - n))
-        n = hədəf
-    bitdi
-    qaytar n
-bitdi
-
-var_bayt = doldur(var_bayt, PAKET_SEKTOR * 512)
-dəyişən anbar = anbar_qur("seaos/paketler")
-fayl_əlavə("seaos/seaos.img", anbar)
-var_bayt += uzunluq(anbar)
-var_bayt = doldur(var_bayt, DİSK_SEKTOR * 512)
-
-çap et "Hazırdır: seaos/seaos.img (${aşağı_yuvarla(var_bayt / 1024)} KB, ${millis() - t0} ms)"
+dəyişən ölçü = obraz_qur(çəkirdək, qrafika, "seaos/seaos.img")
+çap et "Hazırdır: seaos/seaos.img (${aşağı_yuvarla(ölçü / 1024)} KB, ${millis() - t0} ms)"
