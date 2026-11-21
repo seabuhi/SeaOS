@@ -1,0 +1,402 @@
+# ===============================================================
+#  SeaOS yükləyicisi — tamamilə Sea dilində
+#
+#  Mərhələ 1 (512 bayt, MBR):  BIOS onu 0x7C00-a yükləyir, o da
+#     mərhələ 2-ni diskdən oxuyur.
+#  Mərhələ 2 (0x7E00):  yaddaş xəritəsi (E820), A20, çəkirdəyi 1 MB-a
+#     yükləyir (unreal rejim), səhifə cədvəllərini qurur, uzun rejimə
+#     (64 bit) keçir və çəkirdəyə tullanır.
+#
+#  Heç bir xarici alət yoxdur: əmrlər as16.sea ilə baytlara çevrilir.
+# ===============================================================
+yüklə "as16"
+
+# --- yaddaş düzülüşü ---
+BOOT_MƏLUMAT = 0x0500          # çəkirdəyə ötürülən struktur (256 bayt)
+E820_SAHƏ = 0x1000             # BIOS yaddaş xəritəsi (24 bayt × n)
+M1_YER = 0x7C00                # mərhələ 1
+M2_YER = 0x7E00                # mərhələ 2
+M2_SEKTOR = 48                 # mərhələ 2 üçün ayrılan sektor sayı (24 KB)
+BUFER_SEQ = 0x2000             # diskdən oxuma buferi (0x20000)
+PARÇA_SEKTOR = 64              # bir dəfəyə oxunan sektor sayı (32 KB)
+SƏH_CƏDVƏL = 0x70000           # səhifə cədvəlləri (PML4, PDPT, 4 × PD)
+ÇƏKİRDƏK_YER = 0x100000        # çəkirdək 1 MB-dan başlayır
+ÇƏKİRDƏK_LBA = 1 + M2_SEKTOR   # çəkirdəyin diskdəki ilk sektoru
+UZUN_STEK = 0x9F000            # uzun rejimdə stek (aşağı doğru)
+
+# boot məlumat strukturunun ofsetləri
+BM_İMZA = 0                    # "SeaOS\0\0\0"
+BM_EKRAN = 8                   # kadr buferinin ünvanı (64 bit)
+BM_EN = 16
+BM_HÜND = 20
+BM_SƏTİR = 24                  # pitch (bir sətrin baytları)
+BM_BİT = 28                    # bir pikselin bitləri (0 = mətn rejimi)
+BM_E820_SAY = 32
+BM_E820_ÜNVAN = 36
+BM_ÇƏK_SEKTOR = 40
+BM_SÜRÜCÜ = 44
+BM_REJİM = 48                  # 0 = mətn, 1 = qrafika
+
+# ===============================================================
+#  Mərhələ 1 — MBR (512 bayt)
+# ===============================================================
+funksiya mərhələ1()
+    dəyişən a = As16(M1_YER)
+
+    a.cli()
+    a.xor(AX, AX)
+    a.mov_seq(DS, AX)
+    a.mov_seq(ES, AX)
+    a.mov_seq(SS, AX)
+    a.mov_i16(SP, M1_YER)
+    a.sti()
+    a.yaz8_e("sürücü", DL)          # BIOS boot sürücüsünü DL-də verir
+
+    a.mov_ünvan(SI, "mesaj")
+    a.call("yaz")
+
+    # mərhələ 2-ni oxu: int 13h AH=42h (LBA genişlənmiş oxuma)
+    a.mov_ünvan(SI, "dap")
+    a.mov_i8(AH, 0x42)
+    a.yüklə8_e(DL, "sürücü")
+    a.int_(0x13)
+    a.jcc(J_C, "xəta")
+
+    a.yüklə8_e(DL, "sürücü")
+    a.jmp_uzaq(0, M2_YER)
+
+    a.etiket("xəta")
+    a.mov_ünvan(SI, "xəta_mesaj")
+    a.call("yaz")
+    a.etiket("dur")
+    a.hlt()
+    a.jmp_qısa("dur")
+
+    # yaz: DS:SI-dəki 0-la bitən mətni ekrana (int 10h, AH=0Eh)
+    a.etiket("yaz")
+    a.etiket("yaz_dövr")
+    a.lodsb()
+    a.or8(AL, AL)
+    a.jcc_qısa(J_Z, "yaz_son")
+    a.mov_i8(AH, 0x0E)
+    a.mov_i16(BX, 7)
+    a.int_(0x10)
+    a.jmp_qısa("yaz_dövr")
+    a.etiket("yaz_son")
+    a.ret()
+
+    # --- verilənlər ---
+    a.etiket("dap")
+    a.b(0x10)                       # strukturun ölçüsü
+    a.b(0)
+    a.i16(M2_SEKTOR)                # sektor sayı
+    a.i16(M2_YER)                   # hədəf ofset
+    a.i16(0)                        # hədəf seqment
+    a.i64(1)                        # LBA = 1
+
+    a.etiket("sürücü")
+    a.b(0x80)
+
+    a.etiket("mesaj")
+    a.mətn_yaz("SeaOS yuklenir...")
+    a.b(13)
+    a.b(10)
+    a.b(0)
+
+    a.etiket("xəta_mesaj")
+    a.mətn_yaz("Disk xetasi!")
+    a.b(0)
+
+    a.həll_et()
+    əgər uzunluq(a.kod) > 510 onda at "Mərhələ 1 çox böyükdür: ${uzunluq(a.kod)} bayt"
+    nə qədər ki uzunluq(a.kod) < 510
+        a.kod.əlavə_et(0)
+    bitdi
+    a.kod.əlavə_et(0x55)
+    a.kod.əlavə_et(0xAA)
+    qaytar a.kod
+bitdi
+
+# ===============================================================
+#  Mərhələ 2 — real rejim → uzun rejim
+#  çəkirdək_sektor: çəkirdəyin disk sektorlarının sayı
+# ===============================================================
+funksiya mərhələ2(çəkirdək_sektor)
+    dəyişən a = As16(M2_YER)
+    dəyişən q = As64Kiçik(a)
+    dəyişən parça_say = (çəkirdək_sektor + PARÇA_SEKTOR - 1) / PARÇA_SEKTOR
+
+    a.cli()
+    a.xor(AX, AX)
+    a.mov_seq(DS, AX)
+    a.mov_seq(ES, AX)
+    a.mov_seq(SS, AX)
+    a.mov_i16(SP, M1_YER)
+    a.sti()
+    a.yaz8_e("sürücü", DL)
+
+    a.mov_ünvan(SI, "m_başla")
+    a.call("yaz")
+
+    # ---------- boot məlumat strukturu ----------
+    a.mov_i16(BX, BOOT_MƏLUMAT)
+    a.mov_i16(AX, 0x6553)           # "Se"
+    a.yaz_bx(AX)
+    a.yaz_m_i16(BOOT_MƏLUMAT + 2, 0x4F61)       # "aO"
+    a.yaz_m_i16(BOOT_MƏLUMAT + 4, 0x0053)       # "S\0"
+    a.yaz_m_i16(BOOT_MƏLUMAT + 6, 0)
+    # mətn rejimi: 0xB8000, 80 × 25
+    a.yaz_m_i32(BOOT_MƏLUMAT + BM_EKRAN, 0xB8000)
+    a.yaz_m_i32(BOOT_MƏLUMAT + BM_EKRAN + 4, 0)
+    a.yaz_m_i32(BOOT_MƏLUMAT + BM_EN, 80)
+    a.yaz_m_i32(BOOT_MƏLUMAT + BM_HÜND, 25)
+    a.yaz_m_i32(BOOT_MƏLUMAT + BM_SƏTİR, 160)
+    a.yaz_m_i32(BOOT_MƏLUMAT + BM_BİT, 0)
+    a.yaz_m_i32(BOOT_MƏLUMAT + BM_E820_ÜNVAN, E820_SAHƏ)
+    a.yaz_m_i32(BOOT_MƏLUMAT + BM_ÇƏK_SEKTOR, çəkirdək_sektor)
+    a.yaz_m_i32(BOOT_MƏLUMAT + BM_REJİM, 0)
+    a.yaz_m_i32(BOOT_MƏLUMAT + BM_E820_SAY, 0)
+    a.xor(AX, AX)
+    a.yüklə8_e(AL, "sürücü")
+    a.yaz_m(BOOT_MƏLUMAT + BM_SÜRÜCÜ, AX)
+
+    # ---------- E820: yaddaş xəritəsi ----------
+    a.mov_i16(DI, E820_SAHƏ)
+    a.xor_e(BX, BX)                 # ebx = 0
+    a.etiket("e820_dövr")
+    a.mov_e_i32(AX, 0xE820)
+    a.mov_e_i32(DX, 0x534D4150)     # "SMAP"
+    a.mov_e_i32(CX, 24)
+    a.int_(0x15)
+    a.jcc(J_C, "e820_son")
+    a.alu_e_i32(A_CMP, AX, 0x534D4150)
+    a.jcc(J_NZ, "e820_son")
+    a.inc_e_m("bm_e820_say")
+    a.add_i16(DI, 24)
+    a.test_e(BX, BX)
+    a.jcc(J_NZ, "e820_dövr")
+    a.etiket("e820_son")
+
+    # ---------- A20 xəttini aç ----------
+    a.mov_e_i32(AX, 0x2401)
+    a.int_(0x15)
+    a.in_al_i8(0x92)                # sürətli A20 (port 0x92) — ehtiyat yol
+    a.alu_i8(A_OR, AL, 2)
+    a.alu_i8(A_AND, AL, 0xFE)
+    a.out_i8_al(0x92)
+
+    # ---------- çəkirdəyi 1 MB-a yüklə (parça-parça, unreal rejim ilə) ----------
+    a.mov_ünvan(SI, "m_disk")
+    a.call("yaz")
+    a.yaz_e_i16("parça_qalan", parça_say)
+    a.etiket("yük_dövr")
+    a.sti()
+    a.xor(AX, AX)
+    a.mov_seq(DS, AX)
+    a.mov_ünvan(SI, "dap2")
+    a.mov_i8(AH, 0x42)
+    a.yüklə8_e(DL, "sürücü")
+    a.int_(0x13)
+    a.jcc(J_C, "disk_xətası")
+    # 32 KB-ı 0x20000-dan hədəf ünvana köçür: ES düz (4 GB), DS = 0x2000
+    a.cli()
+    a.call("unreal")
+    a.yüklə_e32(DI, "hədəf")        # edi = hədəf (DS hələ 0-dır)
+    a.mov_e_i32(SI, 0)              # esi = 0
+    a.mov_e_i32(CX, PARÇA_SEKTOR * 512)
+    a.mov_i16(BX, BUFER_SEQ)
+    a.mov_seq(DS, BX)
+    a.cld()
+    a.rep_movsb32()
+    a.xor(AX, AX)
+    a.mov_seq(DS, AX)
+    a.alu_e_m_i32(A_ADD, "hədəf", PARÇA_SEKTOR * 512)
+    a.alu_e_m_i32(A_ADD, "dap2_lba", PARÇA_SEKTOR)
+    a.mov_i8(AL, 0x2E)              # "." — gedişat göstəricisi
+    a.mov_i8(AH, 0x0E)
+    a.mov_i16(BX, 7)
+    a.sti()
+    a.int_(0x10)
+    a.dec_m("parça_qalan")
+    a.jcc(J_NZ, "yük_dövr")
+
+    # ---------- səhifə cədvəlləri: ilk 4 GB-ı 2 MB-lıq səhifələrlə ----------
+    a.mov_ünvan(SI, "m_səhifə")
+    a.call("yaz")
+    a.cli()
+    a.mov_i16(AX, SƏH_CƏDVƏL >> 4)
+    a.mov_seq(ES, AX)               # ES = 0x7000 (real rejim seqmenti)
+    a.mov_e_i32(DI, 0)              # edi = 0 (yuxarı 16 bit də sıfır)
+    a.xor_e(AX, AX)
+    a.mov_e_i32(CX, 6144)           # 24 KB / 4
+    a.cld()
+    a.rep_stosd32()
+    # PML4[0] → PDPT (0x71000)
+    a.es_yaz_m_i32(0x0000, SƏH_CƏDVƏL + 0x1000 + 3)
+    # PDPT[0..3] → PD-lər (0x72000 ... 0x75000)
+    a.es_yaz_m_i32(0x1000, SƏH_CƏDVƏL + 0x2000 + 3)
+    a.es_yaz_m_i32(0x1008, SƏH_CƏDVƏL + 0x3000 + 3)
+    a.es_yaz_m_i32(0x1010, SƏH_CƏDVƏL + 0x4000 + 3)
+    a.es_yaz_m_i32(0x1018, SƏH_CƏDVƏL + 0x5000 + 3)
+    # PD girişləri: 2048 × 2 MB = 4 GB, hamısı eyniləşdirmə (identity) ilə
+    a.mov_e_i32(AX, 0x83)           # present | yazıla bilən | böyük səhifə
+    a.mov_i16(BX, 0x2000)
+    a.etiket("pd_dövr")
+    a.es_yaz_bx_e(AX)
+    a.es_yaz_bx_disp_i32(4, 0)
+    a.alu_e_i32(A_ADD, AX, 0x200000)
+    a.add_i16(BX, 8)
+    a.cmp_i16(BX, 0x6000)
+    a.jcc(J_NZ, "pd_dövr")
+
+    # ---------- uzun rejimə keçid ----------
+    a.mov_ünvan(SI, "m_uzun")
+    a.call("yaz")
+    a.cli()
+    a.lgdt("gdt64_desk")
+    a.mov_e_i32(AX, SƏH_CƏDVƏL)
+    a.mov_cr_ə(3, AX)               # cr3 = səhifə cədvəli
+    a.mov_cr_dən(AX, 4)
+    a.alu_e_i32(A_OR, AX, 0x20)     # CR4.PAE
+    a.mov_cr_ə(4, AX)
+    a.mov_e_i32(CX, 0xC0000080)     # EFER
+    a.rdmsr()
+    a.alu_e_i32(A_OR, AX, 0x100)    # LME
+    a.wrmsr()
+    a.mov_cr_dən(AX, 0)
+    a.alu_e_i32(A_OR, AX, 0x80000001)   # PG | PE
+    a.mov_cr_ə(0, AX)
+    a.jmp_uzaq32(0x08, "uzun_giriş")
+
+    # ---------- 64 bitlik kod ----------
+    a.etiket("uzun_giriş")
+    q.mov_ax_i16(0x10)
+    q.mov_seq(DS)
+    q.mov_seq(ES)
+    q.mov_seq(SS)
+    q.mov_seq(FS)
+    q.mov_seq(GS)
+    q.mov_rsp_i64(UZUN_STEK)
+    q.mov_rdi_i64(BOOT_MƏLUMAT)     # çəkirdəyə boot məlumatı
+    q.mov_rcx_i64(BOOT_MƏLUMAT)     # (Sea ABI: 1-ci arqument rcx)
+    q.mov_rax_i64(ÇƏKİRDƏK_YER)
+    q.jmp_rax()
+
+    # ---------- xətalar ----------
+    a.etiket("disk_xətası")
+    a.mov_ünvan(SI, "m_disk_xəta")
+    a.call("yaz")
+    a.etiket("dur2")
+    a.hlt()
+    a.jmp_qısa("dur2")
+
+    # unreal rejim: ES-ə 4 GB həddi olan deskriptor yüklənir, sonra real
+    # rejimə qayıdılır — ES-in həddi qalır, 1 MB-dan yuxarı yazmaq olur.
+    # (Hər parçadan sonra təkrarlanır: BIOS kəsmələri ES-i bərpa edəndə həddi itir.)
+    a.etiket("unreal")
+    a.lgdt("gdt32_desk")
+    a.mov_cr_dən(AX, 0)
+    a.alu_i8(A_OR, AL, 1)           # PE = 1
+    a.mov_cr_ə(0, AX)
+    a.mov_i16(BX, 0x10)
+    a.mov_seq(ES, BX)
+    a.alu_i8(A_AND, AL, 0xFE)       # PE = 0
+    a.mov_cr_ə(0, AX)
+    a.ret()
+
+    # yaz: DS:SI → ekran
+    a.etiket("yaz")
+    a.etiket("yaz_dövr")
+    a.lodsb()
+    a.or8(AL, AL)
+    a.jcc_qısa(J_Z, "yaz_son")
+    a.mov_i8(AH, 0x0E)
+    a.mov_i16(BX, 7)
+    a.int_(0x10)
+    a.jmp_qısa("yaz_dövr")
+    a.etiket("yaz_son")
+    a.ret()
+
+    # ---------- verilənlər ----------
+    a.etiket("sürücü")
+    a.b(0x80)
+    a.b(0)
+
+    a.etiket("parça_qalan")
+    a.i16(0)
+
+    a.etiket("hədəf")
+    a.i32(ÇƏKİRDƏK_YER)
+
+    a.etiket("bm_e820_say")
+    # boot məlumatındaki sayğacın yerinə birbaşa müraciət üçün sabit ünvan:
+    # (bu etiket yalnız `inc dword [...]` üçündür — real ünvan aşağıda düzəlir)
+    a.i32(0)
+
+    a.etiket("dap2")
+    a.b(0x10)
+    a.b(0)
+    a.i16(PARÇA_SEKTOR)
+    a.i16(0)                        # ofset 0
+    a.i16(BUFER_SEQ)                # seqment 0x2000
+    a.etiket("dap2_lba")
+    a.i64(ÇƏKİRDƏK_LBA)
+
+    # GDT: 32 bitlik (unreal rejim üçün)
+    a.etiket("gdt32")
+    a.i64(0)
+    a.i64(0x00CF9A000000FFFF)       # kod32
+    a.i64(0x00CF92000000FFFF)       # verilən, düz 4 GB
+    a.etiket("gdt32_desk")
+    a.i16(23)
+    a.d_abs32("gdt32")
+
+    # GDT: 64 bitlik
+    a.etiket("gdt64")
+    a.i64(0)
+    a.i64(0x00AF9A000000FFFF)       # kod64 (L biti)
+    a.i64(0x00AF92000000FFFF)       # verilən
+    a.etiket("gdt64_desk")
+    a.i16(23)
+    a.d_abs32("gdt64")
+
+    a.etiket("m_başla")
+    a.mətn_yaz("SeaOS: 2-ci merhele")
+    a.b(13)
+    a.b(10)
+    a.b(0)
+    a.etiket("m_disk")
+    a.mətn_yaz("Cekirdek yuklenir")
+    a.b(0)
+    a.etiket("m_səhifə")
+    a.mətn_yaz(" sehife cedveli")
+    a.b(13)
+    a.b(10)
+    a.b(0)
+    a.etiket("m_uzun")
+    a.mətn_yaz("64 bit rejim...")
+    a.b(13)
+    a.b(10)
+    a.b(0)
+    a.etiket("m_disk_xəta")
+    a.mətn_yaz("Disk oxuma xetasi!")
+    a.b(0)
+
+    a.həll_et()
+    # E820 sayğacı boot məlumatının içindədir: `inc dword [bm_e820_say]` əmrinin
+    # ünvanını birbaşa BOOT_MƏLUMAT + BM_E820_SAY-a yönəldirik
+    hər d içində a.abs16
+        əgər d.etiket == "bm_e820_say" onda
+            dəyişən u = BOOT_MƏLUMAT + BM_E820_SAY
+            a.kod[d.yer] = u & 255
+            a.kod[d.yer + 1] = (u >> 8) & 255
+        bitdi
+    bitdi
+
+    dəyişən maks = M2_SEKTOR * 512
+    əgər uzunluq(a.kod) > maks onda at "Mərhələ 2 çox böyükdür: ${uzunluq(a.kod)} / ${maks} bayt"
+    nə qədər ki uzunluq(a.kod) % 512 != 0
+        a.kod.əlavə_et(0)
+    bitdi
+    qaytar a.kod
+bitdi

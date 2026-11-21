@@ -1,0 +1,124 @@
+# ===============================================================
+#  SeaOS disk sürücüsü — ATA PIO (LBA28), tamamilə Sea-da
+#
+#  Birinci ATA kanalı: 0x1F0–0x1F7 portları. Kəsmə işlədilmir,
+#  vəziyyət registri sorğu ilə yoxlanır (polling) — sadə və etibarlı.
+# ===============================================================
+
+ATA_VERİLƏN = 0x1F0        # 16 bitlik verilən portu
+ATA_XƏTA = 0x1F1
+ATA_SAY = 0x1F2
+ATA_LBA0 = 0x1F3
+ATA_LBA1 = 0x1F4
+ATA_LBA2 = 0x1F5
+ATA_SÜRÜCÜ = 0x1F6
+ATA_ƏMR = 0x1F7            # yazanda əmr, oxuyanda vəziyyət
+ATA_NƏZARƏT = 0x3F6
+
+ST_BSY = 0x80              # məşğul
+ST_DRDY = 0x40             # hazır
+ST_DRQ = 0x08              # verilən gözləyir
+ST_XƏTA = 0x01
+
+# ATA kəsmələrini söndürür (nIEN = 1): sürücü yalnız sorğu ilə işləyir
+funksiya __ata_kəsməsiz()
+    __io_yaz8(ATA_NƏZARƏT, 0x02)
+bitdi
+
+# PIC-ə "kəsmə bitdi" siqnalı — asılı qalmış xətt olmasın
+funksiya __pic_eoi()
+    __io_yaz8(0xA0, 0x20)
+    __io_yaz8(0x20, 0x20)
+bitdi
+
+# Vəziyyət registrini 4 dəfə oxumaq — ATA standartının tələb etdiyi gecikmə
+funksiya __ata_gecik()
+    dövr i = 1-dən 4-ə qədər
+        __io_oxu8(ATA_NƏZARƏT)
+    bitdi
+bitdi
+
+funksiya __ata_hazır_gözlə()
+    dövr i = 1-dən 100000000-ə qədər
+        dəyişən s = __io_oxu8(ATA_ƏMR)
+        əgər (s & ST_BSY) == 0 onda qaytar s
+    bitdi
+    qaytar -1
+bitdi
+
+funksiya __ata_drq_gözlə()
+    dövr i = 1-dən 100000000-ə qədər
+        dəyişən s = __io_oxu8(ATA_ƏMR)
+        əgər (s & ST_XƏTA) != 0 onda qaytar -1
+        əgər (s & ST_BSY) == 0 və (s & ST_DRQ) != 0 onda qaytar s
+    bitdi
+    qaytar -1
+bitdi
+
+# Sektorları oxuyur: lba-dan başlayaraq say ədəd, bufer ünvanına
+funksiya __disk_oxu(lba, say, bufer)
+    əgər say == 0 onda qaytar 0
+    __ata_hazır_gözlə()
+    __io_yaz8(ATA_SÜRÜCÜ, 0xE0 | ((lba >> 24) & 0x0F))
+    __ata_kəsməsiz()
+    __ata_gecik()
+    __io_yaz8(ATA_SAY, say & 255)
+    __io_yaz8(ATA_LBA0, lba & 255)
+    __io_yaz8(ATA_LBA1, (lba >> 8) & 255)
+    __io_yaz8(ATA_LBA2, (lba >> 16) & 255)
+    __io_yaz8(ATA_ƏMR, 0x20)                  # READ SECTORS
+    dövr s = 0-dan say - 1-ə qədər
+        əgər __ata_drq_gözlə() < 0 onda qaytar -1
+        dəyişən baza = bufer + s * 512
+        dövr i = 0-dan 255-ə qədər
+            __yaz16(baza + i * 2, __io_oxu16(ATA_VERİLƏN))
+        bitdi
+    bitdi
+    __pic_eoi()
+    qaytar 0
+bitdi
+
+# Sektorları yazır
+funksiya __disk_yaz(lba, say, bufer)
+    əgər say == 0 onda qaytar 0
+    __ata_hazır_gözlə()
+    __io_yaz8(ATA_SÜRÜCÜ, 0xE0 | ((lba >> 24) & 0x0F))
+    __ata_kəsməsiz()
+    __ata_gecik()
+    __io_yaz8(ATA_SAY, say & 255)
+    __io_yaz8(ATA_LBA0, lba & 255)
+    __io_yaz8(ATA_LBA1, (lba >> 8) & 255)
+    __io_yaz8(ATA_LBA2, (lba >> 16) & 255)
+    __io_yaz8(ATA_ƏMR, 0x30)                  # WRITE SECTORS
+    dövr s = 0-dan say - 1-ə qədər
+        əgər __ata_drq_gözlə() < 0 onda qaytar -1
+        dəyişən baza = bufer + s * 512
+        dövr i = 0-dan 255-ə qədər
+            __io_yaz16(ATA_VERİLƏN, __oxu16(baza + i * 2))
+        bitdi
+    bitdi
+    __io_yaz8(ATA_ƏMR, 0xE7)                  # FLUSH CACHE
+    __ata_hazır_gözlə()
+    __pic_eoi()
+    qaytar 0
+bitdi
+
+# Diskin olub-olmadığını və ölçüsünü yoxlayır (IDENTIFY)
+funksiya disk_məlumatı(bufer)
+    __ata_kəsməsiz()
+    __io_yaz8(ATA_SÜRÜCÜ, 0xE0)
+    __ata_gecik()
+    __io_yaz8(ATA_SAY, 0)
+    __io_yaz8(ATA_LBA0, 0)
+    __io_yaz8(ATA_LBA1, 0)
+    __io_yaz8(ATA_LBA2, 0)
+    __io_yaz8(ATA_ƏMR, 0xEC)                  # IDENTIFY
+    əgər __io_oxu8(ATA_ƏMR) == 0 onda qaytar boş
+    əgər __ata_drq_gözlə() < 0 onda qaytar boş
+    dövr i = 0-dan 255-ə qədər
+        __yaz16(bufer + i * 2, __io_oxu16(ATA_VERİLƏN))
+    bitdi
+    # 60-61-ci sözlər: LBA28 sektor sayı
+    dəyişən sektor = __oxu16(bufer + 120) | (__oxu16(bufer + 122) << 16)
+    qaytar {sektor: sektor, mb: __böl(sektor, 2048)}
+bitdi

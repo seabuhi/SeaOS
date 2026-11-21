@@ -1,0 +1,7 @@
+SeaOS əmrləri
+
+Sistem:    kömək, haqqında, saat, yaddaş, disk, rəng, yenidən, söndür
+Qovluq:    siyahı, keç, qovluq, qovluq_yarat, fayl_yarat, sil
+Fayl:      yaz <fayl> <mətn>, oxu <fayl>
+Paket:     paket siyahı, paket yüklə <ad>
+Hesab:     hesabla 12 + 30

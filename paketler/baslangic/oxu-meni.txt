@@ -1,0 +1,12 @@
+SeaOS-a xoş gəlmisiniz!
+
+Bu əməliyyat sistemi tamamilə Sea dilində yazılıb: yükləyici,
+çəkirdək, ekran və klaviatura sürücüləri, qovluq sistemi (SeaFS),
+qabıq və bu paket sistemi. Nə C, nə assembler, nə də hazır
+kitabxana işlədilib.
+
+Faydalı əmrlər:
+  kömək          bütün əmrlər
+  siyahı         qovluğun içindəkilər
+  oxu <fayl>     faylı göstərir
+  paket siyahı   anbardakı paketlər

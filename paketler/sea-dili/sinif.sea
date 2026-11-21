@@ -1,0 +1,13 @@
+# Siniflər
+sinif Kompüter
+    funksiya yarat(ad, yaddaş)
+        bu.ad = ad
+        bu.yaddaş = yaddaş
+    bitdi
+    funksiya göstər()
+        çap et "${bu.ad}: ${bu.yaddaş} MB"
+    bitdi
+bitdi
+
+k = Kompüter("SeaOS maşını", 512)
+k.göstər()

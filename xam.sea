@@ -1,0 +1,37 @@
+# ===============================================================
+#  Xam (flat) binar yazıcı — SeaOS çəkirdəyi üçün
+#
+#  PE/ELF başlıqları yoxdur: faylın 0-cı baytı birinci maşın əmridir.
+#  Yükləyici onu 0x100000 ünvanına qoyub birbaşa oradan başlayır.
+#
+#  Düzülüş:  [maşın kodu] [0-larla hizalama] [verilənlər] [sıfırlanmış sahə]
+#  Bütün müraciətlər RIP-nisbidir, ona görə obraz hər ünvanda işləyir.
+# ===============================================================
+
+funksiya xam_hizala(v, h) => v + ((h - (v % h)) % h)
+
+# kod: maşın kodu baytları, v: Verilənlər (pe.sea), data_ofset: verilənlərin
+# obrazın içindəki ofseti (kompilyator RIP düzəlişlərini buna görə hesablayıb)
+funksiya xam_qur(kod, v, data_ofset)
+    dəyişən f = []
+    hər x içində kod
+        f.əlavə_et(x)
+    bitdi
+    əgər uzunluq(f) > data_ofset onda at "xam: kod verilənlərin üstünə düşür"
+    nə qədər ki uzunluq(f) < data_ofset
+        f.əlavə_et(0)
+    bitdi
+    hər x içində v.baytlar
+        f.əlavə_et(x)
+    bitdi
+    # sıfırlanmış sahə (bufer, istisna işləyiciləri) obraza daxil edilir:
+    # yükləyici onu ayrıca sıfırlamır
+    dövr k = 1-dən v.bss-ə qədər
+        f.əlavə_et(0)
+    bitdi
+    # disk sektoruna hizala
+    nə qədər ki uzunluq(f) % 512 != 0
+        f.əlavə_et(0)
+    bitdi
+    qaytar f
+bitdi

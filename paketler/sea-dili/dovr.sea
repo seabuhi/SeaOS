@@ -1,0 +1,11 @@
+# Dövrlər və siyahılar
+cəm = 0
+dövr i = 1-dən 100-ə qədər
+    cəm += i
+bitdi
+çap et "1-dən 100-ə qədər cəm: ${cəm}"
+
+meyvələr = ["alma", "armud", "üzüm"]
+hər m içində meyvələr
+    çap et "meyvə: ${m}"
+bitdi

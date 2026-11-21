@@ -1,0 +1,466 @@
+# ===============================================================
+#  SeaFS — SeaOS-un öz qovluq sistemi, tamamilə Sea-da
+#
+#  Disk düzülüşü (FS 2048-ci sektordan başlayır):
+#     blok 0            super blok
+#     bitmap_baş..      blok xəritəsi (hər bit bir blok)
+#     inode_baş..       inode cədvəli (hər inode 128 bayt)
+#     verilən_baş..     faylların məzmunu
+#
+#  inode (diskdə 128 bayt):
+#     0   növ (4)        0 boş, 1 fayl, 2 qovluq
+#     4   bağ sayı (4)
+#     8   ölçü (8)
+#     16  yaradılma (8)
+#     24  dəyişmə (8)
+#     32  10 birbaşa blok (8 × 10)
+#     112 dolayı blok (8)   — daha 64 blok
+#
+#  Qovluq = 64 baytlıq yazılardan ibarət fayl:
+#     0 inode nömrəsi (8),  8 ad (56 bayt, UTF-8, sıfırla doldurulur)
+#
+#  QEYD: inode yaddaşda ədəd siyahısı kimi saxlanılır. Lüğət işlətsək,
+#  dəyərlər dinamik (etiketli) olardı, __yaz64 isə xam ədəd gözləyir.
+# ===============================================================
+
+SEAFS_BAŞ = 2048                 # FS-in diskdəki ilk sektoru
+SF_İMZA = 0x0000315346616553     # "SeaFS1\0\0"
+SF_BLOKLAR = 8192                # 4 MB
+SF_İNODE_SAY = 512
+SF_YAZI = 64                     # qovluq yazısının ölçüsü
+SF_AD_MAKS = 55
+SF_MAKS_ÖLÇÜ = 37888             # (10 + 64) × 512
+
+# inode siyahısının sahələri
+İ_NÖMRƏ = 0
+İ_NÖV = 1
+İ_ÖLÇÜ = 2
+İ_VAXT = 3
+İ_DOLAYI = 4
+İ_BLOK = 5                       # 5..14 — birbaşa bloklar
+
+# İş buferləri (fiziki yaddaş, yığından kənar)
+BUF_A = 0x200000
+BUF_B = 0x200200
+BUF_C = 0x200400
+BUF_FAYL = 0x210000              # fayl məzmunu üçün 64 KB
+
+# Super blok sahələri (ayrıca qloballar — lüğət dinamik olardı)
+sb_var = yalan
+sb_bloklar = 0
+sb_bitmap = 0
+sb_bitmap_say = 0
+sb_inode = 0
+sb_inode_say = 0
+sb_verilən = 0
+sb_kök = 1
+
+funksiya sf_blok_oxu(n, b) => __disk_oxu(SEAFS_BAŞ + n, 1, b)
+funksiya sf_blok_yaz(n, b) => __disk_yaz(SEAFS_BAŞ + n, 1, b)
+
+funksiya sf_sıfırla(b, n)
+    dövr i = 0-dan __böl(n, 8) - 1-ə qədər
+        __yaz64(b + i * 8, 0)
+    bitdi
+bitdi
+
+funksiya sf_blok_sıfırla(n)
+    sf_sıfırla(BUF_C, 512)
+    sf_blok_yaz(n, BUF_C)
+bitdi
+
+# ---------------- super blok ----------------
+funksiya sf_bağla()
+    əgər sf_blok_oxu(0, BUF_A) < 0 onda qaytar yalan
+    əgər __oxu64(BUF_A) != SF_İMZA onda qaytar yalan
+    sb_bloklar = __oxu64(BUF_A + 8)
+    sb_bitmap = __oxu64(BUF_A + 16)
+    sb_bitmap_say = __oxu64(BUF_A + 24)
+    sb_inode = __oxu64(BUF_A + 32)
+    sb_inode_say = __oxu64(BUF_A + 40)
+    sb_verilən = __oxu64(BUF_A + 48)
+    sb_kök = __oxu64(BUF_A + 56)
+    sb_var = doğru
+    qaytar doğru
+bitdi
+
+# ---------------- formatlama ----------------
+funksiya sf_formatla()
+    dəyişən bitmap_say = 2                                   # 2 blok = 8192 bit
+    dəyişən inode_blok = __böl(SF_İNODE_SAY, 4)              # 4 inode bir blokda
+    dəyişən bitmap_baş = 1
+    dəyişən inode_baş = bitmap_baş + bitmap_say
+    dəyişən verilən_baş = inode_baş + inode_blok
+
+    # super blok
+    sf_sıfırla(BUF_A, 512)
+    __yaz64(BUF_A, SF_İMZA)
+    __yaz64(BUF_A + 8, SF_BLOKLAR)
+    __yaz64(BUF_A + 16, bitmap_baş)
+    __yaz64(BUF_A + 24, bitmap_say)
+    __yaz64(BUF_A + 32, inode_baş)
+    __yaz64(BUF_A + 40, SF_İNODE_SAY)
+    __yaz64(BUF_A + 48, verilən_baş)
+    __yaz64(BUF_A + 56, 1)
+    əgər sf_blok_yaz(0, BUF_A) < 0 onda qaytar yalan
+
+    # blok xəritəsi: metadata bloklarını tutulmuş kimi işarələ
+    dövr i = 0-dan bitmap_say - 1-ə qədər
+        sf_sıfırla(BUF_B, 512)
+        sf_blok_yaz(bitmap_baş + i, BUF_B)
+    bitdi
+    sf_blok_oxu(bitmap_baş, BUF_B)
+    dövr n = 0-dan verilən_baş - 1-ə qədər
+        dəyişən yer = __böl(n, 8)
+        __yaz8(BUF_B + yer, __oxu8(BUF_B + yer) | (1 << __qalıq(n, 8)))
+    bitdi
+    sf_blok_yaz(bitmap_baş, BUF_B)
+
+    # inode cədvəlini təmizlə
+    dövr i = 0-dan inode_blok - 1-ə qədər
+        sf_sıfırla(BUF_B, 512)
+        sf_blok_yaz(inode_baş + i, BUF_B)
+    bitdi
+
+    əgər deyil sf_bağla() onda qaytar yalan
+    sf_inode_yaz(sf_boş_inode(1, 2))                         # kök qovluğu
+    qaytar doğru
+bitdi
+
+# ---------------- blok ayırma ----------------
+funksiya sf_blok_ayır()
+    dövr bb = 0-dan sb_bitmap_say - 1-ə qədər
+        sf_blok_oxu(sb_bitmap + bb, BUF_B)
+        dövr i = 0-dan 511-ə qədər
+            dəyişən v = __oxu8(BUF_B + i)
+            əgər v != 255 onda
+                dövr bit = 0-dan 7-ə qədər
+                    əgər ((v >> bit) & 1) == 0 onda
+                        __yaz8(BUF_B + i, v | (1 << bit))
+                        sf_blok_yaz(sb_bitmap + bb, BUF_B)
+                        dəyişən n = bb * 4096 + i * 8 + bit
+                        sf_blok_sıfırla(n)
+                        qaytar n
+                    bitdi
+                bitdi
+            bitdi
+        bitdi
+    bitdi
+    qaytar -1
+bitdi
+
+funksiya sf_blok_azad(n)
+    əgər n <= 0 onda qaytar boş
+    dəyişən bb = __böl(n, 4096)
+    sf_blok_oxu(sb_bitmap + bb, BUF_B)
+    dəyişən yer = __böl(__qalıq(n, 4096), 8)
+    __yaz8(BUF_B + yer, __oxu8(BUF_B + yer) & (255 - (1 << __qalıq(n, 8))))
+    sf_blok_yaz(sb_bitmap + bb, BUF_B)
+bitdi
+
+funksiya sf_boş_bloklar()
+    dəyişən say = 0
+    dövr bb = 0-dan sb_bitmap_say - 1-ə qədər
+        sf_blok_oxu(sb_bitmap + bb, BUF_B)
+        dövr i = 0-dan 511-ə qədər
+            dəyişən v = __oxu8(BUF_B + i)
+            dövr bit = 0-dan 7-ə qədər
+                əgər ((v >> bit) & 1) == 0 və (bb * 4096 + i * 8 + bit) < sb_bloklar onda say += 1
+            bitdi
+        bitdi
+    bitdi
+    qaytar say
+bitdi
+
+# ---------------- inode ----------------
+funksiya sf_boş_inode(nömrə, növ)
+    dəyişən nd = [nömrə, növ, 0, 0, 0]
+    dövr k = 0-dan 9-a qədər
+        nd.əlavə_et(0)
+    bitdi
+    qaytar nd
+bitdi
+
+funksiya sf_inode_oxu(i)
+    sf_blok_oxu(sb_inode + __böl(i - 1, 4), BUF_C)
+    dəyişən o = BUF_C + __qalıq(i - 1, 4) * 128
+    dəyişən nd = [i, __oxu32(o), __oxu64(o + 8), __oxu64(o + 24), __oxu64(o + 112)]
+    dövr k = 0-dan 9-a qədər
+        nd.əlavə_et(__oxu64(o + 32 + k * 8))
+    bitdi
+    qaytar nd
+bitdi
+
+funksiya sf_inode_yaz(nd)
+    dəyişən i = nd[İ_NÖMRƏ]
+    sf_blok_oxu(sb_inode + __böl(i - 1, 4), BUF_C)
+    dəyişən o = BUF_C + __qalıq(i - 1, 4) * 128
+    __yaz32(o, nd[İ_NÖV])
+    __yaz32(o + 4, 1)
+    __yaz64(o + 8, nd[İ_ÖLÇÜ])
+    __yaz64(o + 24, nd[İ_VAXT])
+    dövr k = 0-dan 9-a qədər
+        __yaz64(o + 32 + k * 8, nd[İ_BLOK + k])
+    bitdi
+    __yaz64(o + 112, nd[İ_DOLAYI])
+    sf_blok_yaz(sb_inode + __böl(i - 1, 4), BUF_C)
+bitdi
+
+funksiya sf_inode_ayır()
+    dövr i = 2-dən sb_inode_say-ə qədər
+        əgər sf_inode_oxu(i)[İ_NÖV] == 0 onda qaytar i
+    bitdi
+    qaytar -1
+bitdi
+
+# Faylın k-cı blokunu qaytarır (yoxdursa və yarat=doğru olsa, ayırır)
+funksiya sf_fayl_blok(nd, k, yarat)
+    əgər k < 10 onda
+        əgər nd[İ_BLOK + k] == 0 və yarat onda
+            nd[İ_BLOK + k] = sf_blok_ayır()
+            sf_inode_yaz(nd)
+        bitdi
+        qaytar nd[İ_BLOK + k]
+    bitdi
+    dəyişən j = k - 10
+    əgər j >= 64 onda qaytar 0
+    əgər nd[İ_DOLAYI] == 0 onda
+        əgər deyil yarat onda qaytar 0
+        nd[İ_DOLAYI] = sf_blok_ayır()
+        sf_inode_yaz(nd)
+    bitdi
+    sf_blok_oxu(nd[İ_DOLAYI], BUF_B)
+    dəyişən b = __oxu64(BUF_B + j * 8)
+    əgər b == 0 və yarat onda
+        b = sf_blok_ayır()
+        sf_blok_oxu(nd[İ_DOLAYI], BUF_B)
+        __yaz64(BUF_B + j * 8, b)
+        sf_blok_yaz(nd[İ_DOLAYI], BUF_B)
+    bitdi
+    qaytar b
+bitdi
+
+# ---------------- fayl oxuma / yazma ----------------
+funksiya sf_fayl_oxu_bufer(nd)
+    dəyişən qalan = nd[İ_ÖLÇÜ]
+    dəyişən k = 0
+    nə qədər ki qalan > 0
+        dəyişən b = sf_fayl_blok(nd, k, yalan)
+        əgər b == 0 onda dayan
+        sf_blok_oxu(b, BUF_FAYL + k * 512)
+        qalan -= 512
+        k += 1
+    bitdi
+    qaytar nd[İ_ÖLÇÜ]
+bitdi
+
+funksiya sf_fayl_mətni(nd)
+    dəyişən n = sf_fayl_oxu_bufer(nd)
+    dəyişən s = ""
+    dövr i = 0-dan n - 1-ə qədər
+        s += bayt(__oxu8(BUF_FAYL + i))
+    bitdi
+    qaytar s
+bitdi
+
+funksiya sf_fayl_yaz_bufer(nd, n)
+    əgər n > SF_MAKS_ÖLÇÜ onda qaytar -1
+    dəyişən bloklar = __böl(n + 511, 512)
+    dövr k = 0-dan bloklar - 1-ə qədər
+        dəyişən b = sf_fayl_blok(nd, k, doğru)
+        əgər b <= 0 onda qaytar -1
+        sf_blok_yaz(b, BUF_FAYL + k * 512)
+    bitdi
+    nd[İ_ÖLÇÜ] = n
+    sf_inode_yaz(nd)
+    qaytar n
+bitdi
+
+funksiya sf_mətn_yaz(nd, mətn)
+    dəyişən b = mətn_baytları(mətn)
+    dəyişən n = uzunluq(b)
+    əgər n > SF_MAKS_ÖLÇÜ onda qaytar -1
+    sf_sıfırla(BUF_FAYL + __böl(n, 512) * 512, 512)
+    dövr i = 0-dan n - 1-ə qədər
+        __yaz8(BUF_FAYL + i, b[i])
+    bitdi
+    qaytar sf_fayl_yaz_bufer(nd, n)
+bitdi
+
+# ---------------- qovluq ----------------
+funksiya sf_yazı_adı(o)
+    dəyişən ad = ""
+    dövr k = 0-dan SF_AD_MAKS-ə qədər
+        dəyişən c = __oxu8(o + 8 + k)
+        əgər c == 0 onda dayan
+        ad += bayt(c)
+    bitdi
+    qaytar ad
+bitdi
+
+funksiya sf_qovluq_adları(nd)
+    dəyişən say = __böl(nd[İ_ÖLÇÜ], SF_YAZI)
+    dəyişən nəticə = []
+    sf_fayl_oxu_bufer(nd)
+    dövr i = 0-dan say - 1-ə qədər
+        dəyişən o = BUF_FAYL + i * SF_YAZI
+        əgər __oxu64(o) != 0 onda nəticə.əlavə_et(sf_yazı_adı(o))
+    bitdi
+    qaytar nəticə
+bitdi
+
+funksiya sf_qovluqda_tap(nd, ad)
+    dəyişən say = __böl(nd[İ_ÖLÇÜ], SF_YAZI)
+    sf_fayl_oxu_bufer(nd)
+    dövr i = 0-dan say - 1-ə qədər
+        dəyişən o = BUF_FAYL + i * SF_YAZI
+        dəyişən inom = __oxu64(o)
+        əgər inom != 0 və sf_yazı_adı(o) == ad onda qaytar inom
+    bitdi
+    qaytar 0
+bitdi
+
+funksiya sf_qovluğa_əlavə(nd, ad, inom)
+    dəyişən b = mətn_baytları(ad)
+    əgər uzunluq(b) > SF_AD_MAKS onda qaytar -1
+    sf_fayl_oxu_bufer(nd)
+    dəyişən o = BUF_FAYL + nd[İ_ÖLÇÜ]
+    sf_sıfırla(o, SF_YAZI)
+    __yaz64(o, inom)
+    dövr i = 0-dan uzunluq(b) - 1-ə qədər
+        __yaz8(o + 8 + i, b[i])
+    bitdi
+    qaytar sf_fayl_yaz_bufer(nd, nd[İ_ÖLÇÜ] + SF_YAZI)
+bitdi
+
+funksiya sf_qovluqdan_sil(nd, ad)
+    dəyişən say = __böl(nd[İ_ÖLÇÜ], SF_YAZI)
+    sf_fayl_oxu_bufer(nd)
+    dövr i = 0-dan say - 1-ə qədər
+        dəyişən o = BUF_FAYL + i * SF_YAZI
+        əgər sf_yazı_adı(o) == ad onda
+            dəyişən son = BUF_FAYL + (say - 1) * SF_YAZI
+            dövr k = 0-dan SF_YAZI - 1-ə qədər
+                __yaz8(o + k, __oxu8(son + k))
+            bitdi
+            sf_fayl_yaz_bufer(nd, nd[İ_ÖLÇÜ] - SF_YAZI)
+            qaytar doğru
+        bitdi
+    bitdi
+    qaytar yalan
+bitdi
+
+# ---------------- yollar ----------------
+# Mütləq yol kökdən, nisbi yol cari qovluqdan başlayır
+funksiya sf_yol_başı(yol, cari)
+    əgər yol.başlayır("/") onda qaytar 1
+    qaytar cari
+bitdi
+
+funksiya sf_yol_hissələri(yol)
+    dəyişən h = []
+    hər p içində yol.böl("/")
+        əgər p != "" və p != "." onda h.əlavə_et(p)
+    bitdi
+    qaytar h
+bitdi
+
+# Yolu inode nömrəsinə çevirir (tapılmasa 0)
+funksiya sf_tap(yol, cari)
+    dəyişən i = sf_yol_başı(yol, cari)
+    hər ad içində sf_yol_hissələri(yol)
+        dəyişən nd = sf_inode_oxu(i)
+        əgər nd[İ_NÖV] != 2 onda qaytar 0
+        əgər ad == ".." onda
+            i = sf_valideyn(i)
+        yoxsa
+            i = sf_qovluqda_tap(nd, ad)
+        bitdi
+        əgər i == 0 onda qaytar 0
+    bitdi
+    qaytar i
+bitdi
+
+# Valideyn qovluğu tapır (kök üçün yenə kök)
+funksiya sf_valideyn(i)
+    əgər i == 1 onda qaytar 1
+    dövr k = 1-dən sb_inode_say-ə qədər
+        dəyişən nd = sf_inode_oxu(k)
+        əgər nd[İ_NÖV] == 2 onda
+            hər ad içində sf_qovluq_adları(nd)
+                əgər sf_qovluqda_tap(nd, ad) == i onda qaytar k
+            bitdi
+        bitdi
+    bitdi
+    qaytar 1
+bitdi
+
+# Yeni fayl/qovluq yaradır: növ 1 = fayl, 2 = qovluq
+#   nəticə: inode nömrəsi, 0 = yol yoxdur, -1 = bu adda artıq var, -2 = inode qalmayıb
+funksiya sf_yarat(yol, cari, növ)
+    dəyişən y = sf_yol_hissələri(yol)
+    əgər uzunluq(y) == 0 onda qaytar 0
+    dəyişən ad = y[uzunluq(y) - 1]
+    dəyişən val = sf_yol_başı(yol, cari)
+    əgər uzunluq(y) > 1 onda
+        dövr i = 0-dan uzunluq(y) - 2-ə qədər
+            val = sf_qovluqda_tap(sf_inode_oxu(val), y[i])
+            əgər val == 0 onda qaytar 0
+        bitdi
+    bitdi
+    dəyişən vn = sf_inode_oxu(val)
+    əgər vn[İ_NÖV] != 2 onda qaytar 0
+    əgər sf_qovluqda_tap(vn, ad) != 0 onda qaytar -1
+    dəyişən yeni = sf_inode_ayır()
+    əgər yeni < 0 onda qaytar -2
+    sf_inode_yaz(sf_boş_inode(yeni, növ))
+    sf_qovluğa_əlavə(vn, ad, yeni)
+    qaytar yeni
+bitdi
+
+funksiya sf_sil(yol, cari)
+    dəyişən y = sf_yol_hissələri(yol)
+    əgər uzunluq(y) == 0 onda qaytar yalan
+    dəyişən ad = y[uzunluq(y) - 1]
+    dəyişən val = sf_yol_başı(yol, cari)
+    əgər uzunluq(y) > 1 onda
+        dövr i = 0-dan uzunluq(y) - 2-ə qədər
+            val = sf_qovluqda_tap(sf_inode_oxu(val), y[i])
+            əgər val == 0 onda qaytar yalan
+        bitdi
+    bitdi
+    dəyişən vn = sf_inode_oxu(val)
+    dəyişən inom = sf_qovluqda_tap(vn, ad)
+    əgər inom == 0 onda qaytar yalan
+    dəyişən nd = sf_inode_oxu(inom)
+    əgər nd[İ_NÖV] == 2 və nd[İ_ÖLÇÜ] > 0 onda qaytar yalan      # boş olmayan qovluq
+    dövr k = 0-dan 9-a qədər
+        sf_blok_azad(nd[İ_BLOK + k])
+    bitdi
+    əgər nd[İ_DOLAYI] != 0 onda
+        sf_blok_oxu(nd[İ_DOLAYI], BUF_B)
+        dövr j = 0-dan 63-ə qədər
+            sf_blok_azad(__oxu64(BUF_B + j * 8))
+        bitdi
+        sf_blok_azad(nd[İ_DOLAYI])
+    bitdi
+    sf_inode_yaz(sf_boş_inode(inom, 0))
+    sf_qovluqdan_sil(vn, ad)
+    qaytar doğru
+bitdi
+
+# Tam yolu mətn kimi qaytarır
+funksiya sf_yol_mətni(i)
+    əgər i == 1 onda qaytar "/"
+    dəyişən yol = ""
+    dəyişən c = i
+    nə qədər ki c != 1
+        dəyişən v = sf_valideyn(c)
+        dəyişən vnd = sf_inode_oxu(v)
+        hər ad içində sf_qovluq_adları(vnd)
+            əgər sf_qovluqda_tap(vnd, ad) == c onda yol = "/" + ad + yol
+        bitdi
+        c = v
+    bitdi
+    qaytar yol
+bitdi

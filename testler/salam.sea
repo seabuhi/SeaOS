@@ -1,0 +1,6 @@
+çap et "Salam, Sea!"
+dəyişən s = 0
+dövr i = 1-dən 10-a qədər
+    s += i
+bitdi
+çap et "cəm = ${s}"

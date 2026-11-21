@@ -1,0 +1,151 @@
+# ===============================================================
+#  SeaPaket — SeaOS-un paket sistemi, tamamilə Sea-da
+#
+#  Paket anbarı diskdə SeaFS-dən sonra gəlir (xam sahə, PAKET_BAŞ
+#  sektorundan). Hər yazı 512 baytlıq başlıqdan və ondan sonra gələn
+#  verilən bloklarından ibarətdir:
+#
+#     0    növ (4)       1 = paket başlanğıcı, 2 = fayl, 0 = anbarın sonu
+#     8    ölçü (8)      faylın bayt sayı (paket başlığında 0)
+#     16   ad (128)      paketin və ya faylın adı (UTF-8, 0 ilə bitir)
+#     144  versiya (32)
+#     176  təsvir (256)
+#
+#  Paketin faylları onun başlığından sonrakı "fayl" yazılarıdır —
+#  növbəti "paket" yazısına (və ya sona) qədər.
+# ===============================================================
+
+PAKET_BAŞ = 10240                # anbarın diskdəki ilk sektoru
+PK_NÖV = 0
+PK_ÖLÇÜ = 8
+PK_AD = 16
+PK_VERSİYA = 144
+PK_TƏSVİR = 176
+PAKET_QOVLUQ = "/proqramlar"
+
+funksiya pk_mətn_oxu(o, maks)
+    dəyişən s = ""
+    dövr i = 0-dan maks - 1-ə qədər
+        dəyişən c = __oxu8(o + i)
+        əgər c == 0 onda dayan
+        s += bayt(c)
+    bitdi
+    qaytar s
+bitdi
+
+paket_adları = []
+paket_versiyaları = []
+paket_təsvirləri = []
+paket_sektorları = []
+
+# Anbarı gəzir, paketlərin siyahısını qlobal siyahılara yığır
+funksiya paket_oxu()
+    paket_adları = []
+    paket_versiyaları = []
+    paket_təsvirləri = []
+    paket_sektorları = []
+    dəyişən sektor = PAKET_BAŞ
+    dövr addım = 1-dən 1000-ə qədər
+        əgər __disk_oxu(sektor, 1, BUF_A) < 0 onda dayan
+        dəyişən növ = __oxu32(BUF_A + PK_NÖV)
+        əgər növ == 0 onda dayan
+        dəyişən ölçü = __oxu64(BUF_A + PK_ÖLÇÜ)
+        əgər növ == 1 onda
+            paket_sektorları.əlavə_et(sektor)
+            paket_adları.əlavə_et(pk_mətn_oxu(BUF_A + PK_AD, 128))
+            paket_versiyaları.əlavə_et(pk_mətn_oxu(BUF_A + PK_VERSİYA, 32))
+            paket_təsvirləri.əlavə_et(pk_mətn_oxu(BUF_A + PK_TƏSVİR, 256))
+        bitdi
+        sektor += 1 + __böl(ölçü + 511, 512)
+    bitdi
+    qaytar uzunluq(paket_adları)
+bitdi
+
+# Paketin fayllarını SeaFS-ə yazır
+funksiya paket_yüklə(ad)
+    paket_oxu()
+    dəyişən indeks = -1
+    dövr i = 0-dan uzunluq(paket_adları) - 1-ə qədər
+        əgər paket_adları[i] == ad onda indeks = i
+    bitdi
+    əgər indeks < 0 onda
+        göstər("Belə paket yoxdur: ${ad}")
+        qaytar yalan
+    bitdi
+
+    # /proqramlar qovluğu
+    əgər sf_tap(PAKET_QOVLUQ, 1) == 0 onda sf_yarat(PAKET_QOVLUQ, 1, 2)
+    dəyişən hədəf = PAKET_QOVLUQ + "/" + ad
+    əgər sf_tap(hədəf, 1) == 0 onda sf_yarat(hədəf, 1, 2)
+    dəyişən qovluq = sf_tap(hədəf, 1)
+    əgər qovluq == 0 onda
+        göstər("Qovluq yaradıla bilmədi: ${hədəf}")
+        qaytar yalan
+    bitdi
+
+    dəyişən sektor = paket_sektorları[indeks] + 1
+    dəyişən say = 0
+    dövr addım = 1-dən 500-ə qədər
+        əgər __disk_oxu(sektor, 1, BUF_A) < 0 onda dayan
+        dəyişən növ = __oxu32(BUF_A + PK_NÖV)
+        əgər növ != 2 onda dayan
+        dəyişən ölçü = __oxu64(BUF_A + PK_ÖLÇÜ)
+        dəyişən fad = pk_mətn_oxu(BUF_A + PK_AD, 128)
+        dəyişən bloklar = __böl(ölçü + 511, 512)
+        əgər bloklar > 74 onda
+            göstər("   ${fad}: fayl çox böyükdür, atlanır")
+            sektor += 1 + bloklar
+            davam
+        bitdi
+        # ÖNƏMLİ: əvvəlcə fayl yaradılır (sf_tap/sf_yarat BUF_FAYL-ı işlədir),
+        # yalnız sonra məzmun buferə oxunur
+        dəyişən yol = hədəf + "/" + fad
+        dəyişən inom = sf_tap(yol, 1)
+        əgər inom == 0 onda inom = sf_yarat(yol, 1, 1)
+        əgər inom > 0 onda
+            dəyişən nd = sf_inode_oxu(inom)
+            əgər bloklar > 0 onda __disk_oxu(sektor + 1, bloklar, BUF_FAYL)
+            sf_fayl_yaz_bufer(nd, ölçü)
+            say += 1
+            göstər("   ${fad}  (${ölçü} bayt)")
+        bitdi
+        sektor += 1 + bloklar
+    bitdi
+    göstər("${ad} yükləndi: ${say} fayl → ${hədəf}")
+    qaytar doğru
+bitdi
+
+funksiya paket_göstər()
+    paket_oxu()
+    əgər uzunluq(paket_adları) == 0 onda
+        göstər("Anbarda paket yoxdur.")
+        qaytar boş
+    bitdi
+    rənglə(RƏNG_SARI)
+    göstər("Anbardakı paketlər (${uzunluq(paket_adları)}):")
+    rənglə(RƏNG_BOZ)
+    dövr i = 0-dan uzunluq(paket_adları) - 1-ə qədər
+        göstər("  ${paket_adları[i]}  ${paket_versiyaları[i]}")
+        göstər("      ${paket_təsvirləri[i]}")
+    bitdi
+bitdi
+
+funksiya əmr_paket(hissə)
+    əgər uzunluq(hissə) < 2 onda
+        göstər("İstifadə: paket siyahı | paket yüklə <ad>")
+        qaytar boş
+    bitdi
+    dəyişən alt = hissə[1]
+    əgər alt == "siyahı" və_ya alt == "siyahi" və_ya alt == "ls" onda
+        paket_göstər()
+    yoxsa əgər alt == "yüklə" və_ya alt == "yukle" onda
+        əgər deyil fs_yoxla() onda qaytar boş
+        əgər uzunluq(hissə) < 3 onda
+            göstər("İstifadə: paket yüklə <ad>")
+            qaytar boş
+        bitdi
+        paket_yüklə(hissə[2])
+    yoxsa
+        göstər("Bilinməyən alt əmr: ${alt}")
+    bitdi
+bitdi

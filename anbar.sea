@@ -1,0 +1,102 @@
+# ===============================================================
+#  SeaPaket anbarını yığan hissə (kompüter tərəfdə işləyir)
+#
+#  seaos/paketler/<ad>/ qovluğundakı fayllardan disk üçün paket
+#  anbarı düzəldir. Format çəkirdəkdəki seaos/cekirdek/paket.sea
+#  ilə eynidir:
+#     512 baytlıq başlıq + (fayl üçün) 512-yə hizalanmış məzmun
+# ===============================================================
+
+PK_PAKET = 1
+PK_FAYL = 2
+PK_SON = 0
+
+funksiya pk_mətn_qoy(b, ofs, mətn, maks)
+    dəyişən bay = mətn_baytları(mətn)
+    dövr i = 0-dan uzunluq(bay) - 1-ə qədər
+        əgər i < maks - 1 onda b[ofs + i] = bay[i]
+    bitdi
+bitdi
+
+funksiya pk_ədəd_qoy(b, ofs, v, n)
+    dövr i = 0-dan n - 1-ə qədər
+        b[ofs + i] = (v >> (8 * i)) & 255
+    bitdi
+bitdi
+
+funksiya pk_başlıq(növ, ölçü, ad, versiya, təsvir)
+    dəyişən b = []
+    dövr i = 1-dən 512-ə qədər
+        b.əlavə_et(0)
+    bitdi
+    pk_ədəd_qoy(b, 0, növ, 4)
+    pk_ədəd_qoy(b, 8, ölçü, 8)
+    pk_mətn_qoy(b, 16, ad, 128)
+    pk_mətn_qoy(b, 144, versiya, 32)
+    pk_mətn_qoy(b, 176, təsvir, 256)
+    qaytar b
+bitdi
+
+# paket.info faylını oxuyur: "açar: dəyər" sətirləri
+funksiya paket_info(yol)
+    dəyişən məlumat = {ad: "", versiya: "1.0", "təsvir": ""}
+    əgər deyil fayl_var(yol) onda qaytar məlumat
+    hər sətir içində fayl_oxu(yol).böl("\n")
+        dəyişən s = sətir.təmizlə()
+        əgər s != "" və s.içərir(":") onda
+            dəyişən i = 0
+            dəyişən açar = ""
+            dəyişən dəyər = ""
+            dəyişən tapıldı = yalan
+            hər h içində s.böl(":")
+                əgər deyil tapıldı onda
+                    açar = h.təmizlə()
+                    tapıldı = doğru
+                yoxsa
+                    əgər dəyər != "" onda dəyər += ":"
+                    dəyər += h
+                bitdi
+            bitdi
+            dəyər = dəyər.təmizlə()
+            əgər açar == "ad" onda məlumat["ad"] = dəyər
+            əgər açar == "versiya" onda məlumat["versiya"] = dəyər
+            əgər açar == "təsvir" və_ya açar == "tesvir" onda məlumat["təsvir"] = dəyər
+        bitdi
+    bitdi
+    qaytar məlumat
+bitdi
+
+# Bütün paketlərdən anbar baytlarını qurur
+funksiya anbar_qur(kök)
+    dəyişən çıx = []
+    dəyişən say = 0
+    hər paket içində qovluq_siyahısı(kök)
+        dəyişən qovluq = kök + "/" + paket
+        dəyişən info = paket_info(qovluq + "/paket.info")
+        dəyişən ad = info["ad"]
+        əgər ad == "" onda ad = paket
+        hər x içində pk_başlıq(PK_PAKET, 0, ad, info["versiya"], info["təsvir"])
+            çıx.əlavə_et(x)
+        bitdi
+        say += 1
+        hər fayl içində qovluq_siyahısı(qovluq)
+            əgər fayl != "paket.info" onda
+                dəyişən məzmun = mətn_baytları(fayl_oxu(qovluq + "/" + fayl))
+                hər x içində pk_başlıq(PK_FAYL, uzunluq(məzmun), fayl, info["versiya"], "")
+                    çıx.əlavə_et(x)
+                bitdi
+                hər x içində məzmun
+                    çıx.əlavə_et(x)
+                bitdi
+                nə qədər ki uzunluq(çıx) % 512 != 0
+                    çıx.əlavə_et(0)
+                bitdi
+            bitdi
+        bitdi
+    bitdi
+    hər x içində pk_başlıq(PK_SON, 0, "", "", "")
+        çıx.əlavə_et(x)
+    bitdi
+    çap et "  paketlər : ${say} paket, ${aşağı_yuvarla(uzunluq(çıx) / 512)} sektor"
+    qaytar çıx
+bitdi

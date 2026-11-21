@@ -1,0 +1,5 @@
+# İlk proqram
+çap et "Salam, SeaOS!"
+
+ad = "dünya"
+çap et "Salam, ${ad}!"

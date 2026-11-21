@@ -1,0 +1,736 @@
+# ===============================================================
+#  SeaOS çəkirdəyi — tamamilə Sea dilində
+#
+#  Yükləyici (seaos/yukleyici.sea) prosessoru uzun rejimə (64 bit)
+#  keçirib bu obrazı 0x100000 ünvanında işə salır. Burada artıq
+#  heç bir BIOS, heç bir xarici kod yoxdur: ekran, klaviatura,
+#  yaddaş və qabıq — hamısı bu faylda, Sea dilində.
+#
+#  Aşağı səviyyəli vasitələr (kompilyatorun verdiyi):
+#    __oxu8/16/32/64(ünvan), __yaz8/16/32/64(ünvan, dəyər) — fiziki yaddaş
+#    __io_oxu8/16/32(port), __io_yaz8/16/32(port, dəyər)   — aparat portları
+#    __dayan(), __kəs_aç(), __kəs_qapat(), __saat_tiki()
+# ===============================================================
+
+yüklə "disk"
+yüklə "seafs"
+yüklə "paket"
+
+# ---------------- boot məlumatı (yükləyici 0x500-ə yazır) ----------------
+BM = 0x500
+BM_EKRAN = 8
+BM_EN = 16
+BM_HÜND = 20
+BM_SƏTİR = 24
+BM_BİT = 28
+BM_E820_SAY = 32
+BM_E820_ÜNVAN = 36
+BM_ÇƏK_SEKTOR = 40
+BM_SÜRÜCÜ = 44
+
+# ---------------- mətn rejimi ekranı ----------------
+VQA = 0xB8000
+EN = 80
+HÜND = 25
+
+RƏNG_AĞ = 0x0F
+RƏNG_BOZ = 0x07
+RƏNG_YAŞIL = 0x0A
+RƏNG_MAVİ = 0x0B
+RƏNG_SARI = 0x0E
+RƏNG_QIRMIZI = 0x0C
+RƏNG_BAŞLIQ = 0x1F        # mavi fonda ağ
+
+__ekran_yer = 0
+__ekran_rəng = 0x0F
+
+# Bir xananı yazır (simvol + rəng)
+funksiya __xana_yaz(i, c, r)
+    __yaz16(VQA + i * 2, (c & 255) | ((r & 255) << 8))
+bitdi
+
+# Ekranı bir sətir yuxarı sürüşdürür
+funksiya __sürüşdür()
+    dəyişən son = EN * (HÜND - 1)
+    dövr i = 0-dan son - 1-ə qədər
+        __yaz16(VQA + i * 2, __oxu16(VQA + (i + EN) * 2))
+    bitdi
+    dövr i = son-dan EN * HÜND - 1-ə qədər
+        __yaz16(VQA + i * 2, 32 | (__ekran_rəng << 8))
+    bitdi
+    __ekran_yer -= EN
+bitdi
+
+# Aparat kursorunu yerinə qoyur (VGA CRT registrləri)
+funksiya __kursor()
+    __io_yaz8(0x3D4, 14)
+    __io_yaz8(0x3D5, (__ekran_yer >> 8) & 255)
+    __io_yaz8(0x3D4, 15)
+    __io_yaz8(0x3D5, __ekran_yer & 255)
+bitdi
+
+funksiya __simvol_yaz(c)
+    əgər c == 10 onda
+        __ekran_yer = (__böl(__ekran_yer, EN) + 1) * EN
+    yoxsa əgər c == 13 onda
+        __ekran_yer = __böl(__ekran_yer, EN) * EN
+    yoxsa əgər c == 8 onda
+        əgər __ekran_yer > 0 onda
+            __ekran_yer -= 1
+            __xana_yaz(__ekran_yer, 32, __ekran_rəng)
+        bitdi
+    yoxsa əgər c == 9 onda
+        dəyişən n = 4 - (__qalıq(__ekran_yer, 4))
+        dövr t = 1-dən n-ə qədər
+            __xana_yaz(__ekran_yer, 32, __ekran_rəng)
+            __ekran_yer += 1
+        bitdi
+    yoxsa
+        __xana_yaz(__ekran_yer, c, __ekran_rəng)
+        __ekran_yer += 1
+    bitdi
+    nə qədər ki __ekran_yer >= EN * HÜND
+        __sürüşdür()
+    bitdi
+bitdi
+
+# UTF-8 → mətn rejimi: Azərbaycan hərfləri latın qarşılığı ilə göstərilir
+# (qrafika rejimində öz şriftimiz onları olduğu kimi çəkəcək)
+funksiya __az_hərf(kod)
+    əgər kod == 0x259 onda qaytar 101       # ə → e
+    əgər kod == 0x18F onda qaytar 69        # Ə → E
+    əgər kod == 0x131 onda qaytar 105       # ı → i
+    əgər kod == 0x130 onda qaytar 73        # İ → I
+    əgər kod == 0xF6 onda qaytar 111        # ö → o
+    əgər kod == 0xD6 onda qaytar 79
+    əgər kod == 0xFC onda qaytar 117        # ü → u
+    əgər kod == 0xDC onda qaytar 85
+    əgər kod == 0x15F onda qaytar 115       # ş → s
+    əgər kod == 0x15E onda qaytar 83
+    əgər kod == 0xE7 onda qaytar 99         # ç → c
+    əgər kod == 0xC7 onda qaytar 67
+    əgər kod == 0x11F onda qaytar 103       # ğ → g
+    əgər kod == 0x11E onda qaytar 71
+    əgər kod == 0x2014 və_ya kod == 0x2013 onda qaytar 45    # — –
+    əgər kod == 0x2192 onda qaytar 26       # →
+    əgər kod == 0x2190 onda qaytar 27       # ←
+    əgər kod == 0x201C və_ya kod == 0x201D onda qaytar 34    # “ ”
+    əgər kod == 0x2018 və_ya kod == 0x2019 onda qaytar 39    # ‘ ’
+    əgər kod == 0x00AB onda qaytar 174      # «
+    əgər kod == 0x00BB onda qaytar 175      # »
+    əgər kod == 0x2022 onda qaytar 7        # •
+    əgər kod == 0x00B7 onda qaytar 250      # ·
+    əgər kod == 0x2026 onda qaytar 46       # …
+    əgər kod == 0x2500 onda qaytar 196      # ─
+    əgər kod == 0x2502 onda qaytar 179      # │
+    əgər kod == 0x250C onda qaytar 218
+    əgər kod == 0x2510 onda qaytar 191
+    əgər kod == 0x2514 onda qaytar 192
+    əgər kod == 0x2518 onda qaytar 217
+    əgər kod == 0x2588 onda qaytar 219      # █
+    qaytar 63                               # ?
+bitdi
+
+# İş vaxtı bütün çıxışı buradan keçirir (çap et → bu funksiya)
+funksiya __ekran_baytlar(p, n)
+    dəyişən i = 0
+    nə qədər ki i < n
+        dəyişən c = __oxu8(p + i)
+        əgər c < 128 onda
+            __simvol_yaz(c)
+            i += 1
+        yoxsa əgər c >= 0xC0 və c < 0xE0 və i + 1 < n onda
+            __simvol_yaz(__az_hərf(((c & 0x1F) << 6) | (__oxu8(p + i + 1) & 0x3F)))
+            i += 2
+        yoxsa əgər c >= 0xE0 və c < 0xF0 və i + 2 < n onda
+            dəyişən k3 = ((c & 0x0F) << 12) | ((__oxu8(p + i + 1) & 0x3F) << 6) | (__oxu8(p + i + 2) & 0x3F)
+            __simvol_yaz(__az_hərf(k3))
+            i += 3
+        yoxsa
+            i += 1
+        bitdi
+    bitdi
+    __kursor()
+    qaytar 0
+bitdi
+
+# ---------------- saat (CMOS real vaxt saatı) ----------------
+funksiya __cmos(reg)
+    __io_yaz8(0x70, reg)
+    qaytar __io_oxu8(0x71)
+bitdi
+
+funksiya __bcd(v) => __böl(v, 16) * 10 + (v & 15)
+
+funksiya __saat_mikros()
+    # Prosessor tiki (TSC) ilə mikrosaniyə: tezlik qiymətləndirilir
+    qaytar __böl(__saat_tiki(), TSC_MHZ)
+bitdi
+
+TSC_MHZ = 2000            # başlanğıc qiymət, aşağıda PIT ilə dəqiqləşir
+
+# ---------------- klaviatura (PS/2, kəsməsiz: sorğu ilə) ----------------
+SKAN = []
+SKAN_BÖYÜK = []
+
+funksiya cədvəl_qoy(c, baş, s)
+    dəyişən b = mətn_baytları(s)
+    dövr i = 0-dan uzunluq(b) - 1-ə qədər
+        c[baş + i] = b[i]
+    bitdi
+bitdi
+
+funksiya klaviatura_hazırla()
+    dövr i = 0-dan 127-ə qədər
+        SKAN.əlavə_et(0)
+        SKAN_BÖYÜK.əlavə_et(0)
+    bitdi
+    SKAN[1] = 27
+    cədvəl_qoy(SKAN, 2, "1234567890-=")
+    SKAN[14] = 8
+    SKAN[15] = 9
+    cədvəl_qoy(SKAN, 16, "qwertyuiop[]")
+    SKAN[28] = 10
+    cədvəl_qoy(SKAN, 30, "asdfghjkl;'`")
+    SKAN[43] = 92
+    cədvəl_qoy(SKAN, 44, "zxcvbnm,./")
+    SKAN[55] = 42
+    SKAN[57] = 32
+
+    SKAN_BÖYÜK[1] = 27
+    cədvəl_qoy(SKAN_BÖYÜK, 2, "!@#$%^&*()_+")
+    SKAN_BÖYÜK[14] = 8
+    SKAN_BÖYÜK[15] = 9
+    cədvəl_qoy(SKAN_BÖYÜK, 16, "QWERTYUIOP{}")
+    SKAN_BÖYÜK[28] = 10
+    cədvəl_qoy(SKAN_BÖYÜK, 30, "ASDFGHJKL:\"~")
+    SKAN_BÖYÜK[43] = 124
+    cədvəl_qoy(SKAN_BÖYÜK, 44, "ZXCVBNM<>?")
+    SKAN_BÖYÜK[55] = 42
+    SKAN_BÖYÜK[57] = 32
+bitdi
+
+shift = yalan
+caps = yalan
+
+# 8042-nin giriş buferinin boşalmasını gözləyir
+funksiya __8042_gözlə()
+    dövr i = 1-dən 1000000-ə qədər
+        əgər (__io_oxu8(0x64) & 2) == 0 onda qaytar 0
+    bitdi
+    qaytar -1
+bitdi
+
+# Klaviatura interfeysini yenidən açır (disk əməliyyatlarından sonra lazım ola bilir)
+funksiya klaviatura_oyat()
+    __8042_gözlə()
+    __io_yaz8(0x64, 0xAE)              # klaviatura interfeysini aç
+    __8042_gözlə()
+    __io_yaz8(0x60, 0xF4)              # klaviaturaya: skanı aç
+    __8042_gözlə()
+bitdi
+
+funksiya onaltı_rəqəm(x)
+    əgər x < 10 onda qaytar 48 + x
+    qaytar 55 + x
+bitdi
+
+# Bir simvol gözləyir (klaviatura buferini sorğu ilə oxuyur)
+funksiya simvol_gözlə()
+    nə qədər ki doğru
+        dəyişən st = __io_oxu8(0x64)
+        əgər (st & 1) != 0 və (st & 0x20) != 0 onda
+            __io_oxu8(0x60)                 # siçan baytı — atılır
+        yoxsa əgər (st & 1) != 0 onda
+            dəyişən s = __io_oxu8(0x60)
+            əgər s == 0xE0 onda
+                # genişlənmiş kod: növbəti baytı gözlə
+                s = 0
+            yoxsa əgər s == 0x2A və_ya s == 0x36 onda
+                shift = doğru
+            yoxsa əgər s == 0xAA və_ya s == 0xB6 onda
+                shift = yalan
+            yoxsa əgər s == 0x3A onda
+                caps = deyil caps
+            yoxsa əgər s < 0x80 onda
+                dəyişən c = 0
+                əgər shift onda c = SKAN_BÖYÜK[s] yoxsa c = SKAN[s]
+                əgər caps və deyil shift və c >= 97 və c <= 122 onda c -= 32
+                əgər c != 0 onda qaytar c
+            bitdi
+        bitdi
+    bitdi
+bitdi
+
+funksiya sətir_oxu()
+    dəyişən s = ""
+    nə qədər ki doğru
+        dəyişən k = simvol_gözlə()
+        əgər k == 10 onda
+            __simvol_yaz(10)
+            __kursor()
+            qaytar s
+        yoxsa əgər k == 8 onda
+            əgər uzunluq(s) > 0 onda
+                s = s.kəs(0, uzunluq(s) - 1)
+                __simvol_yaz(8)
+                __kursor()
+            bitdi
+        yoxsa əgər k >= 32 onda
+            s += simvol(k)
+            __simvol_yaz(k)
+            __kursor()
+        bitdi
+    bitdi
+bitdi
+
+# ---------------- köməkçilər ----------------
+funksiya göstər(m)
+    çap et m
+    __os_boşalt()
+bitdi
+
+funksiya rənglə(r)
+    __ekran_rəng = r
+bitdi
+
+funksiya ekranı_təmizlə()
+    dövr i = 0-dan EN * HÜND - 1-ə qədər
+        __xana_yaz(i, 32, __ekran_rəng)
+    bitdi
+    __ekran_yer = 0
+    __kursor()
+bitdi
+
+# Mətni ekran kodlarına çevirir (UTF-8 → mətn rejimi kodları)
+funksiya ekran_kodları(mətn)
+    dəyişən b = mətn_baytları(mətn)
+    dəyişən çıx = []
+    dəyişən i = 0
+    nə qədər ki i < uzunluq(b)
+        dəyişən c = b[i]
+        əgər c < 128 onda
+            çıx.əlavə_et(c)
+            i += 1
+        yoxsa əgər c >= 0xC0 və c < 0xE0 və i + 1 < uzunluq(b) onda
+            çıx.əlavə_et(__az_hərf(((c & 0x1F) << 6) | (b[i + 1] & 0x3F)))
+            i += 2
+        yoxsa əgər c >= 0xE0 və i + 2 < uzunluq(b) onda
+            çıx.əlavə_et(__az_hərf(((c & 0x0F) << 12) | ((b[i + 1] & 0x3F) << 6) | (b[i + 2] & 0x3F)))
+            i += 3
+        yoxsa
+            i += 1
+        bitdi
+    bitdi
+    qaytar çıx
+bitdi
+
+funksiya başlıq_çək(mətn)
+    dövr i = 0-dan EN - 1-ə qədər
+        __xana_yaz(i, 32, RƏNG_BAŞLIQ)
+    bitdi
+    dəyişən b = ekran_kodları(mətn)
+    dövr i = 0-dan uzunluq(b) - 1-ə qədər
+        əgər i + 2 < EN onda __xana_yaz(i + 2, b[i], RƏNG_BAŞLIQ)
+    bitdi
+    əgər __ekran_yer < EN onda __ekran_yer = EN
+bitdi
+
+# ---------------- yaddaş xəritəsi ----------------
+funksiya yaddaş_cəmi()
+    dəyişən say = __oxu32(BM + BM_E820_SAY)
+    dəyişən baza = __oxu32(BM + BM_E820_ÜNVAN)
+    dəyişən cəm = 0
+    dövr i = 0-dan say - 1-ə qədər
+        dəyişən g = baza + i * 24
+        əgər __oxu32(g + 16) == 1 onda cəm += __oxu64(g + 8)
+    bitdi
+    qaytar cəm
+bitdi
+
+funksiya yaddaş_göstər()
+    dəyişən say = __oxu32(BM + BM_E820_SAY)
+    dəyişən baza = __oxu32(BM + BM_E820_ÜNVAN)
+    göstər("BIOS yaddaş xəritəsi (${say} sahə):")
+    dövr i = 0-dan say - 1-ə qədər
+        dəyişən g = baza + i * 24
+        dəyişən ü = __oxu64(g)
+        dəyişən ö = __oxu64(g + 8)
+        dəyişən t = __oxu32(g + 16)
+        dəyişən növ = "başqa"
+        əgər t == 1 onda növ = "istifadəyə açıq"
+        əgər t == 2 onda növ = "ayrılmış"
+        əgər t == 3 onda növ = "ACPI"
+        əgər t == 4 onda növ = "ACPI NVS"
+        göstər("  ${onaltılıq(ü)}  ${__böl(ö, 1024)} KB  ${növ}")
+    bitdi
+    göstər("")
+    göstər("Cəmi istifadəyə açıq: ${__böl(yaddaş_cəmi(), 1048576)} MB")
+bitdi
+
+funksiya onaltılıq(v)
+    əgər v == 0 onda qaytar "0x0"
+    dəyişən r = ""
+    dəyişən x = v
+    dəyişən rəqəmlər = "0123456789ABCDEF"
+    nə qədər ki x > 0
+        r = rəqəmlər[x & 15] + r
+        x = __böl(x, 16)
+    bitdi
+    qaytar "0x" + r
+bitdi
+
+funksiya iki(v)
+    əgər v < 10 onda qaytar "0${v}"
+    qaytar "${v}"
+bitdi
+
+funksiya saat_mətni()
+    dəyişən san = __bcd(__cmos(0))
+    dəyişən dəq = __bcd(__cmos(2))
+    dəyişən saat = __bcd(__cmos(4))
+    dəyişən gün = __bcd(__cmos(7))
+    dəyişən ay = __bcd(__cmos(8))
+    dəyişən il = __bcd(__cmos(9))
+    qaytar "${iki(saat)}:${iki(dəq)}:${iki(san)}  ${iki(gün)}.${iki(ay)}.20${iki(il)}"
+bitdi
+
+# ---------------- qabıq ----------------
+funksiya kömək_göstər()
+    göstər("")
+    rənglə(RƏNG_SARI)
+    göstər("SeaOS əmrləri:")
+    rənglə(RƏNG_BOZ)
+    göstər("  kömək              bu siyahı")
+    göstər("  təmizlə            ekranı təmizləyir")
+    göstər("  saat               tarix və vaxt (CMOS saatı)")
+    göstər("  yaddaş             BIOS yaddaş xəritəsi")
+    göstər("  haqqında           sistem haqqında")
+    göstər("  əks <mətn>         mətni geri yazır")
+    göstər("  hesabla <a> <op> <b>   sadə hesablama")
+    göstər("  rəng <0-15>        mətn rəngi")
+    göstər("")
+    rənglə(RƏNG_SARI)
+    göstər("SeaFS (qovluq sistemi):")
+    rənglə(RƏNG_BOZ)
+    göstər("  disk               disk və SeaFS haqqında")
+    göstər("  format             diski SeaFS ilə formatlayır")
+    göstər("  siyahı (ls)        qovluğun içindəkilər")
+    göstər("  keç <yol> (cd)     qovluğa keçir")
+    göstər("  qovluq (pwd)       cari qovluq")
+    göstər("  qovluq_yarat <ad>  yeni qovluq")
+    göstər("  fayl_yarat <ad>    boş fayl")
+    göstər("  yaz <fayl> <mətn>  fayla mətn yazır")
+    göstər("  oxu <fayl> (cat)   faylı göstərir")
+    göstər("  sil <ad> (rm)      fayl/qovluq silir")
+    göstər("")
+    rənglə(RƏNG_SARI)
+    göstər("SeaPaket (paket sistemi):")
+    rənglə(RƏNG_BOZ)
+    göstər("  paket siyahı       anbardakı paketlər")
+    göstər("  paket yüklə <ad>   paketi /proqramlar-a yükləyir")
+    göstər("")
+    göstər("  yenidən            kompüteri yenidən başladır")
+    göstər("  söndür             prosessoru dayandırır")
+    göstər("")
+bitdi
+
+funksiya haqqında_göstər()
+    göstər("")
+    rənglə(RƏNG_MAVİ)
+    göstər("   SeaOS 0.1 — Sea dilində yazılmış əməliyyat sistemi")
+    rənglə(RƏNG_BOZ)
+    göstər("   Çəkirdək, yükləyici, sürücülər, qabıq: hamısı Sea-da.")
+    göstər("   Nə C, nə assembler, nə kitabxana — sıfırdan özümüzün.")
+    göstər("")
+    göstər("   Çəkirdəyin ölçüsü : ${__oxu32(BM + BM_ÇƏK_SEKTOR) * 512} bayt")
+    göstər("   Yaddaş            : ${__böl(yaddaş_cəmi(), 1048576)} MB")
+    göstər("   Boot sürücüsü     : ${onaltılıq(__oxu32(BM + BM_SÜRÜCÜ))}")
+    göstər("   Ekran             : ${__oxu32(BM + BM_EN)}x${__oxu32(BM + BM_HÜND)} mətn rejimi")
+    göstər("")
+bitdi
+
+funksiya hesabla(hissə)
+    əgər uzunluq(hissə) < 4 onda
+        göstər("İstifadə: hesabla 12 + 30")
+        qaytar boş
+    bitdi
+    dəyişən a = ədəd(hissə[1])
+    dəyişən op = hissə[2]
+    dəyişən b = ədəd(hissə[3])
+    əgər op == "+" onda göstər("= ${a + b}")
+    yoxsa əgər op == "-" onda göstər("= ${a - b}")
+    yoxsa əgər op == "*" onda göstər("= ${a * b}")
+    yoxsa əgər op == "/" onda
+        əgər b == 0 onda göstər("Sıfıra bölmək olmaz") yoxsa göstər("= ${__böl(a, b)} (qalıq ${__qalıq(a, b)})")
+    yoxsa
+        göstər("Bilinməyən əməliyyat: ${op}")
+    bitdi
+bitdi
+
+# ---------------- fayl sistemi əmrləri ----------------
+cari_qovluq = 1
+fs_var = yalan
+
+funksiya fs_yoxla()
+    əgər fs_var onda qaytar doğru
+    göstər("Disk SeaFS ilə formatlanmayıb. 'format' yazın.")
+    qaytar yalan
+bitdi
+
+funksiya əmr_format()
+    göstər("SeaFS formatlanır (4 MB)...")
+    əgər sf_formatla() onda
+        fs_var = doğru
+        cari_qovluq = 1
+        göstər("Hazırdır. İndi 'qovluq_yarat', 'yaz', 'oxu' əmrlərini işlədə bilərsiniz.")
+    yoxsa
+        göstər("Formatlamaq alınmadı: disk cavab vermir.")
+    bitdi
+bitdi
+
+funksiya əmr_siyahı(hissə)
+    əgər deyil fs_yoxla() onda qaytar boş
+    dəyişən hədəf = cari_qovluq
+    əgər uzunluq(hissə) > 1 onda
+        hədəf = sf_tap(hissə[1], cari_qovluq)
+        əgər hədəf == 0 onda
+            göstər("Belə qovluq yoxdur: ${hissə[1]}")
+            qaytar boş
+        bitdi
+    bitdi
+    dəyişən nd = sf_inode_oxu(hədəf)
+    dəyişən adlar = sf_qovluq_adları(nd)
+    əgər uzunluq(adlar) == 0 onda
+        göstər("(boş qovluq)")
+        qaytar boş
+    bitdi
+    hər ad içində adlar
+        dəyişən i2 = sf_inode_oxu(sf_qovluqda_tap(nd, ad))
+        əgər i2[İ_NÖV] == 2 onda
+            rənglə(RƏNG_MAVİ)
+            göstər("  ${ad}/")
+            rənglə(RƏNG_BOZ)
+        yoxsa
+            göstər("  ${ad}   ${i2[İ_ÖLÇÜ]} bayt")
+        bitdi
+    bitdi
+bitdi
+
+funksiya əmr_keç(hissə)
+    əgər deyil fs_yoxla() onda qaytar boş
+    əgər uzunluq(hissə) < 2 onda
+        cari_qovluq = 1
+        qaytar boş
+    bitdi
+    dəyişən i = sf_tap(hissə[1], cari_qovluq)
+    əgər i == 0 onda
+        göstər("Belə qovluq yoxdur: ${hissə[1]}")
+        qaytar boş
+    bitdi
+    əgər sf_inode_oxu(i)[İ_NÖV] != 2 onda
+        göstər("Bu qovluq deyil: ${hissə[1]}")
+        qaytar boş
+    bitdi
+    cari_qovluq = i
+bitdi
+
+funksiya əmr_oxu(hissə)
+    əgər deyil fs_yoxla() onda qaytar boş
+    əgər uzunluq(hissə) < 2 onda
+        göstər("İstifadə: oxu <fayl>")
+        qaytar boş
+    bitdi
+    dəyişən i = sf_tap(hissə[1], cari_qovluq)
+    əgər i == 0 onda
+        göstər("Fayl tapılmadı: ${hissə[1]}")
+        qaytar boş
+    bitdi
+    dəyişən nd = sf_inode_oxu(i)
+    əgər nd[İ_NÖV] != 1 onda
+        göstər("Bu fayl deyil")
+        qaytar boş
+    bitdi
+    göstər(sf_fayl_mətni(nd))
+bitdi
+
+funksiya əmr_yaz(hissə)
+    əgər deyil fs_yoxla() onda qaytar boş
+    əgər uzunluq(hissə) < 3 onda
+        göstər("İstifadə: yaz <fayl> <mətn>")
+        qaytar boş
+    bitdi
+    dəyişən i = sf_tap(hissə[1], cari_qovluq)
+    əgər i == 0 onda
+        i = sf_yarat(hissə[1], cari_qovluq, 1)
+        əgər i <= 0 onda
+            göstər("Fayl yaradıla bilmədi")
+            qaytar boş
+        bitdi
+    bitdi
+    dəyişən m = ""
+    dövr k = 2-dən uzunluq(hissə) - 1-ə qədər
+        əgər k > 2 onda m += " "
+        m += hissə[k]
+    bitdi
+    dəyişən nd = sf_inode_oxu(i)
+    əgər sf_mətn_yaz(nd, m) < 0 onda
+        göstər("Yazmaq alınmadı (fayl çox böyükdür?)")
+    yoxsa
+        göstər("${uzunluq(mətn_baytları(m))} bayt yazıldı: ${hissə[1]}")
+    bitdi
+bitdi
+
+funksiya əmr_qovluq_yarat(hissə)
+    əgər deyil fs_yoxla() onda qaytar boş
+    əgər uzunluq(hissə) < 2 onda
+        göstər("İstifadə: qovluq_yarat <ad>")
+        qaytar boş
+    bitdi
+    dəyişən r = sf_yarat(hissə[1], cari_qovluq, 2)
+    əgər r == -1 onda göstər("Bu adda artıq var")
+    yoxsa əgər r <= 0 onda göstər("Yaradıla bilmədi")
+    yoxsa göstər("Qovluq yaradıldı: ${hissə[1]}")
+bitdi
+
+funksiya əmr_fayl_yarat(hissə)
+    əgər deyil fs_yoxla() onda qaytar boş
+    əgər uzunluq(hissə) < 2 onda
+        göstər("İstifadə: fayl_yarat <ad>")
+        qaytar boş
+    bitdi
+    dəyişən r = sf_yarat(hissə[1], cari_qovluq, 1)
+    əgər r == -1 onda göstər("Bu adda artıq var")
+    yoxsa əgər r <= 0 onda göstər("Yaradıla bilmədi")
+    yoxsa göstər("Fayl yaradıldı: ${hissə[1]}")
+bitdi
+
+funksiya əmr_sil(hissə)
+    əgər deyil fs_yoxla() onda qaytar boş
+    əgər uzunluq(hissə) < 2 onda
+        göstər("İstifadə: sil <ad>")
+        qaytar boş
+    bitdi
+    əgər sf_sil(hissə[1], cari_qovluq) onda göstər("Silindi: ${hissə[1]}") yoxsa göstər("Silinmədi (yoxdur və ya qovluq boş deyil)")
+bitdi
+
+funksiya əmr_disk()
+    dəyişən d = disk_məlumatı(BUF_A)
+    əgər d == boş onda
+        göstər("ATA disk tapılmadı")
+        qaytar boş
+    bitdi
+    göstər("Disk: ${d.sektor} sektor (${d.mb} MB)")
+    əgər fs_var onda
+        göstər("SeaFS: ${sb_bloklar} blok, ${sf_boş_bloklar()} boş blok, ${sb_inode_say} inode")
+        göstər("Cari qovluq: ${sf_yol_mətni(cari_qovluq)}")
+    yoxsa
+        göstər("SeaFS: formatlanmayıb")
+    bitdi
+bitdi
+
+funksiya yenidən_başlat()
+    göstər("Yenidən başlayır...")
+    # 8042 klaviatura nəzarətçisi ilə prosessor sıfırlanır
+    nə qədər ki doğru
+        __io_yaz8(0x64, 0xFE)
+        __dayan()
+    bitdi
+bitdi
+
+funksiya əmri_işlət(sətir)
+    dəyişən s = sətir.təmizlə()
+    əgər s == "" onda qaytar doğru
+    dəyişən hissə = s.böl(" ")
+    dəyişən əmr = hissə[0]
+    əgər əmr == "kömək" və_ya əmr == "komek" və_ya əmr == "?" onda
+        kömək_göstər()
+    yoxsa əgər əmr == "təmizlə" və_ya əmr == "temizle" onda
+        ekranı_təmizlə()
+        başlıq_çək("SeaOS 0.1   —   Sea dilində yazılmış əməliyyat sistemi")
+    yoxsa əgər əmr == "saat" və_ya əmr == "vaxt" onda
+        göstər(saat_mətni())
+    yoxsa əgər əmr == "yaddaş" və_ya əmr == "yaddas" onda
+        yaddaş_göstər()
+    yoxsa əgər əmr == "haqqında" və_ya əmr == "haqqinda" onda
+        haqqında_göstər()
+    yoxsa əgər əmr == "əks" və_ya əmr == "eks" onda
+        dəyişən m = ""
+        dövr i = 1-dən uzunluq(hissə) - 1-ə qədər
+            əgər i > 1 onda m += " "
+            m += hissə[i]
+        bitdi
+        göstər(m)
+    yoxsa əgər əmr == "hesabla" onda
+        hesabla(hissə)
+    yoxsa əgər əmr == "disk" onda
+        əmr_disk()
+    yoxsa əgər əmr == "paket" onda
+        əmr_paket(hissə)
+    yoxsa əgər əmr == "format" onda
+        əmr_format()
+    yoxsa əgər əmr == "siyahı" və_ya əmr == "siyahi" və_ya əmr == "ls" onda
+        əmr_siyahı(hissə)
+    yoxsa əgər əmr == "keç" və_ya əmr == "kec" və_ya əmr == "cd" onda
+        əmr_keç(hissə)
+    yoxsa əgər əmr == "qovluq" və_ya əmr == "pwd" onda
+        əgər fs_var onda göstər(sf_yol_mətni(cari_qovluq)) yoxsa göstər("/")
+    yoxsa əgər əmr == "oxu" və_ya əmr == "cat" onda
+        əmr_oxu(hissə)
+    yoxsa əgər əmr == "yaz" onda
+        əmr_yaz(hissə)
+    yoxsa əgər əmr == "qovluq_yarat" və_ya əmr == "mkdir" onda
+        əmr_qovluq_yarat(hissə)
+    yoxsa əgər əmr == "fayl_yarat" onda
+        əmr_fayl_yarat(hissə)
+    yoxsa əgər əmr == "sil" və_ya əmr == "rm" onda
+        əmr_sil(hissə)
+    yoxsa əgər əmr == "rəng" və_ya əmr == "reng" onda
+        əgər uzunluq(hissə) > 1 onda rənglə(ədəd(hissə[1]) & 15) yoxsa göstər("İstifadə: rəng 10")
+    yoxsa əgər əmr == "yenidən" və_ya əmr == "yeniden" onda
+        yenidən_başlat()
+    yoxsa əgər əmr == "söndür" və_ya əmr == "sondur" onda
+        göstər("Sistem dayandırıldı. Enerjini kəsə bilərsiniz.")
+        nə qədər ki doğru
+            __kəs_qapat()
+            __dayan()
+        bitdi
+    yoxsa
+        rənglə(RƏNG_QIRMIZI)
+        göstər("Bilinməyən əmr: ${əmr}   (kömək yazın)")
+        rənglə(RƏNG_BOZ)
+    bitdi
+    qaytar doğru
+bitdi
+
+# ===============================================================
+#  Çəkirdəyin girişi
+# ===============================================================
+klaviatura_hazırla()
+klaviatura_oyat()
+__ata_kəsməsiz()
+ekranı_təmizlə()
+başlıq_çək("SeaOS 0.1   —   Sea dilində yazılmış əməliyyat sistemi")
+rənglə(RƏNG_YAŞIL)
+göstər("")
+göstər("  Çəkirdək uzun rejimdə (64 bit) işə düşdü.")
+rənglə(RƏNG_BOZ)
+göstər("  Yaddaş: ${__böl(yaddaş_cəmi(), 1048576)} MB   Ekran: mətn rejimi 80x25")
+fs_var = sf_bağla()
+əgər fs_var onda
+    göstər("  SeaFS tapıldı: ${sb_bloklar} blok, ${sf_boş_bloklar()} boş.")
+yoxsa
+    göstər("  Diskdə SeaFS yoxdur — 'format' yazıb qovluq sistemini qura bilərsiniz.")
+bitdi
+göstər("  'kömək' yazıb Enter basın.")
+göstər("")
+
+nə qədər ki doğru
+    rənglə(RƏNG_YAŞIL)
+    yaz("sea> ")
+    __os_boşalt()
+    rənglə(RƏNG_AĞ)
+    dəyişən sətir = sətir_oxu()
+    rənglə(RƏNG_BOZ)
+    əmri_işlət(sətir)
+bitdi
