@@ -25,7 +25,7 @@ seaos.img  →  virtual maşın / real kompüter
 | **Qrafika** | Xətti kadr buferi: piksel, düzbucaqlı, qradient, çərçivə, blok köçürmə |
 | **Şrift** | **Öz şriftimiz** — 8×14 xana, 113 hərf, Azərbaycan hərfləri (ə ı ö ü ş ç ğ İ Ə) daxil |
 | **Masaüstü** | Qradientli fon, başlıq zolaqlı pəncərə, kölgə, tapaq (taskbar), "Başlat" düyməsi, canlı saat |
-| **Pəncərə idarəsi** | Siçanla başlıqdan sürükləmə, kiçilt/bağla düymələri, tapaqdan geri açma, "Başlat" menyusu (7 əmr); konsolun məzmunu simvol buferindədir, ona görə pəncərə tərpənəndə bərpa olunur |
+| **Pəncərələr** | 8-ə qədər pəncərə: z-sıra, fokus, siçanla sürükləmə, kiçilt/bağla, tapaqda hər pəncərə üçün düymə, "Başlat" menyusundan yeni pəncərə. Növlər: qabıq, saat (böyük rəqəmlərlə), fayllar (SeaFS siyahısı), haqqında |
 | **Konsol** | Pəncərənin içində mətn terminalı: sürüşdürmə, rənglər, kursor |
 | **Siçan** | PS/2 siçan (sorğu ilə), öz kursor şəkli, fon bərpası |
 | **Klaviatura** | PS/2, shift/caps, skan kodu cədvəli, kəsmə ilə halqa buferi |
@@ -66,7 +66,8 @@ Mühit dəyişənləri: `SEA_QRAFIKA=0` — mətn rejimində yığır; `SEA_CEKI
 
 ```
 Sistem:  kömək, haqqında, saat, yaddaş, disk, rəng <0-15>, yenidən, söndür, təmizlə
-Pəncərə: menyu, pəncərə köçür <x> <y>, pəncərə gizlət, pəncərə göstər
+Pəncərə: menyu, pəncərə siyahı, pəncərə yeni saat|fayllar|haqqında,
+         pəncərə köçür <n> <x> <y>, pəncərə gizlət <n>, göstər <n>, bağla <n>
 Qovluq:  siyahı [yol] (ls), keç <yol> (cd), qovluq (pwd), qovluq_yarat (mkdir),
          fayl_yarat, sil (rm)
 Fayl:    yaz <fayl> <mətn>, oxu <fayl> (cat)
@@ -126,7 +127,10 @@ __dayan()   __kəs_aç()   __kəs_qapat()   __saat_tiki()   __idt_yüklə(ünvan
 3. **SSE açılmalıdır:** kəsr ədədlər SSE əmrləri ilə işləyir; `CR4.OSFXSR` qurulmasa
    və `CR0.EM` təmizlənməsə, ilk kəsr əməliyyatı `#UD` verir və sistem donur. Yükləyici
    uzun rejimə keçəndə bunu edir (bir dəfə bu, VM-in işə düşməsini ilişdirmişdi).
-4. **Lüğətin dəyərləri də dinamik saxlanılır** (`n` → `2n+1`), ona görə
+4. **Siyahının element tipi də dinamikə düşə bilər** — özünə istinad edən siyahı
+   (`pən_sıra = yeni` kimi) `siyahı:hər` olur və indeksi dinamikləşdirir. Pəncərələrin
+   rəqəm sahələri buna görə xam yaddaşda (0x450000) saxlanılır.
+5. **Lüğətin dəyərləri də dinamik saxlanılır** (`n` → `2n+1`), ona görə
    `__yaz64()`, `__böl()` kimi aşağı səviyyəli funksiyalara lüğət sahəsi vermək olmaz.
    SeaFS-də inode və şriftdə indeks cədvəli məhz buna görə **ədəd siyahısıdır**.
 

@@ -285,6 +285,7 @@ funksiya saat_tik_yoxla()
     əgər t - son_saat_tik >= 100 onda
         son_saat_tik = t
         saat_çək()
+        saat_pəncərəsi_yenilə()
     bitdi
 bitdi
 
@@ -497,7 +498,9 @@ funksiya kömək_göstər()
     göstər("  hesabla <a> <op> <b>   sadə hesablama")
     göstər("  rəng <0-15>        mətn rəngi")
     göstər("  menyu              Başlat menyusunu açır/bağlayır")
-    göstər("  pəncərə köçür x y  pəncərəni köçürür (gizlət / göstər)")
+    göstər("  pəncərə siyahı     açıq pəncərələr")
+    göstər("  pəncərə yeni saat|fayllar|haqqında")
+    göstər("  pəncərə köçür <n> <x> <y> | gizlət <n> | göstər <n> | bağla <n>")
     göstər("")
     rənglə(RƏNG_SARI)
     göstər("SeaFS (qovluq sistemi):")
@@ -532,7 +535,7 @@ bitdi
 funksiya haqqında_göstər()
     göstər("")
     rənglə(RƏNG_MAVİ)
-    göstər("   SeaOS 0.2 — Sea dilində yazılmış əməliyyat sistemi")
+    göstər("   SeaOS 0.3 — Sea dilində yazılmış əməliyyat sistemi")
     rənglə(RƏNG_BOZ)
     göstər("   Çəkirdək, yükləyici, sürücülər, qabıq: hamısı Sea-da.")
     göstər("   Nə C, nə assembler, nə kitabxana — sıfırdan özümüzün.")
@@ -780,34 +783,75 @@ funksiya mətn_ədəd(m)
     qaytar n
 bitdi
 
-# Pəncərəni klaviatura ilə idarə etmək (siçansız da işləsin)
+# Pəncərələri klaviatura ilə idarə etmək (siçansız da işləsin)
 funksiya əmr_pəncərə(hissə)
     əgər deyil qr_var onda
-        göstər("Pəncərə yalnız qrafika rejimində var")
+        göstər("Pəncərələr yalnız qrafika rejimində var")
         qaytar boş
     bitdi
     əgər uzunluq(hissə) < 2 onda
-        göstər("İstifadə: pəncərə gizlət | göstər | köçür <x> <y>")
-        göstər("Cari yer: ${pən_x}, ${pən_y}   ölçü: ${pən_en}x${pən_hünd}")
+        göstər("İstifadə: pəncərə siyahı | yeni saat|fayllar|haqqında | köçür <n> <x> <y>")
+        göstər("          pəncərə gizlət <n> | göstər <n> | bağla <n>")
         qaytar boş
     bitdi
     dəyişən alt = hissə[1]
-    əgər alt == "gizlət" və_ya alt == "gizlet" onda
-        pəncərə_gizlət()
-    yoxsa əgər alt == "göstər" və_ya alt == "goster" onda
-        pəncərə_göstər()
-    yoxsa əgər alt == "köçür" və_ya alt == "kocur" onda
-        əgər uzunluq(hissə) < 4 onda
-            göstər("İstifadə: pəncərə köçür <x> <y>")
+    əgər alt == "siyahı" və_ya alt == "siyahi" onda
+        göstər("Açıq pəncərələr:")
+        dövr i = 0-dan pən_say - 1-ə qədər
+            əgər pcanlı(i) == 1 onda
+                dəyişən v = "görünür"
+                əgər pgizli(i) == 1 onda v = "gizli"
+                dəyişən f = ""
+                əgər i == fokus onda f = "  (aktiv)"
+                göstər("  ${i}: ${p_başlıq[i]}   ${px(i)},${py(i)}  ${pen(i)}x${ph(i)}  ${v}${f}")
+            bitdi
+        bitdi
+    yoxsa əgər alt == "yeni" onda
+        əgər uzunluq(hissə) < 3 onda
+            göstər("İstifadə: pəncərə yeni saat | fayllar | haqqında")
             qaytar boş
         bitdi
-        pən_x = mətn_ədəd(hissə[2])
-        pən_y = mətn_ədəd(hissə[3])
-        əgər pən_x > qr_en - 120 onda pən_x = qr_en - 120
-        əgər pən_y > qr_hünd - TAPAQ_HÜND - BAŞLIQ_HÜND onda pən_y = qr_hünd - TAPAQ_HÜND - BAŞLIQ_HÜND
-        əgər pən_y < 0 onda pən_y = 0
-        kons_x = pən_x + 8
-        kons_y = pən_y + BAŞLIQ_HÜND + 6
+        dəyişən növ = 1
+        əgər hissə[2] == "saat" onda növ = 2
+        əgər hissə[2] == "fayllar" onda növ = 3
+        dəyişən yeni_i = yeni_pəncərə(növ)
+        əgər yeni_i < 0 onda göstər("Pəncərə limiti doludur") yoxsa göstər("Pəncərə açıldı: ${yeni_i}")
+    yoxsa əgər alt == "bağla" və_ya alt == "bagla" onda
+        əgər uzunluq(hissə) < 3 onda
+            göstər("İstifadə: pəncərə bağla <n>")
+            qaytar boş
+        bitdi
+        pəncərə_bağla(mətn_ədəd(hissə[2]))
+        ekran_yenilə()
+    yoxsa əgər alt == "gizlət" və_ya alt == "gizlet" onda
+        dəyişən gi = 0
+        əgər uzunluq(hissə) > 2 onda gi = mətn_ədəd(hissə[2])
+        pəncərə_gizlət_i(gi)
+        ekran_yenilə()
+    yoxsa əgər alt == "göstər" və_ya alt == "goster" onda
+        dəyişən si = 0
+        əgər uzunluq(hissə) > 2 onda si = mətn_ədəd(hissə[2])
+        pəncərə_göstər_i(si)
+        ekran_yenilə()
+    yoxsa əgər alt == "köçür" və_ya alt == "kocur" onda
+        əgər uzunluq(hissə) < 5 onda
+            göstər("İstifadə: pəncərə köçür <n> <x> <y>")
+            qaytar boş
+        bitdi
+        dəyişən n = mətn_ədəd(hissə[2])
+        əgər n < 0 və_ya n >= pən_say və_ya pcanlı(n) == 0 onda
+            göstər("Belə pəncərə yoxdur: ${n}")
+            qaytar boş
+        bitdi
+        dəyişən nx = mətn_ədəd(hissə[3])
+        dəyişən ny = mətn_ədəd(hissə[4])
+        əgər nx > qr_en - 120 onda nx = qr_en - 120
+        əgər ny > qr_hünd - TAPAQ_HÜND - BAŞLIQ_HÜND onda ny = qr_hünd - TAPAQ_HÜND - BAŞLIQ_HÜND
+        əgər ny < 0 onda ny = 0
+        pqoy(n, 0, nx)
+        pqoy(n, 1, ny)
+        əgər n == 0 onda kons_ölçü_yenilə()
+        pəncərə_qaldır(n)
         ekran_yenilə()
     yoxsa
         göstər("Bilinməyən alt əmr: ${alt}")
