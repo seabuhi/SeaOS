@@ -1,0 +1,271 @@
+# ===============================================================
+#  SeaOS kəsmə sistemi — IDT, PIC, PIT və kəsmə işləyiciləri
+#
+#  Kəsmə işləyicisi prosessorun gözlədiyi formatda olmalıdır (registrləri
+#  özü saxlamalı və `iretq` ilə qayıtmalıdır), ona görə onların maşın
+#  kodunu çəkirdək işə düşəndə özü yazır — yükləyicidə olduğu kimi,
+#  hər baytı Sea-dan.
+#
+#  İşləyicilər çox qısadır: porta baxır, baytı halqa buferinə qoyur,
+#  PIC-ə "bitdi" deyir. Qalan işi Sea kodu buferdən oxuyub görür.
+# ===============================================================
+
+IDT_BAZA = 0x240000              # 256 × 16 bayt
+ISR_KOD = 0x241000               # işləyicilərin maşın kodu
+KLAV_BUF = 0x243000              # [baş 8][son 8][256 bayt]
+SİÇAN_BUF = 0x243200
+TİK = 0x243400                   # taymerin sayğacı (100 Hz)
+XƏTA_VEKTOR = 0x243408           # prosessor istisnası baş verərsə
+IDTR = 0x243410
+
+kəs_var = yalan
+kəs_p = 0                        # maşın kodu yazılan cari ünvan
+
+# ---------------- kiçik maşın kodu yazıcısı ----------------
+funksiya kb(v)
+    __yaz8(kəs_p, v & 255)
+    kəs_p += 1
+bitdi
+
+funksiya kw(v)
+    kb(v)
+    kb(v >> 8)
+bitdi
+
+funksiya kd(v)
+    kw(v)
+    kw(v >> 16)
+bitdi
+
+funksiya kq(v)
+    kd(v)
+    kd(v >> 32)
+bitdi
+
+# PIC-ə "kəsmə bitdi" (EOI) göndərən kod
+funksiya kod_eoi(slave)
+    əgər slave onda
+        kb(0xB0)
+        kb(0x20)                 # mov al, 0x20
+        kb(0x66)
+        kb(0xBA)
+        kw(0xA0)                 # mov dx, 0xA0
+        kb(0xEE)                 # out dx, al
+    bitdi
+    kb(0xB0)
+    kb(0x20)
+    kb(0x66)
+    kb(0xBA)
+    kw(0x20)                     # mov dx, 0x20
+    kb(0xEE)
+bitdi
+
+# Porta baxıb baytı halqa buferinə qoyan işləyici (klaviatura, siçan)
+funksiya isr_port(bufer, slave)
+    dəyişən baş = kəs_p
+    kb(0x50)                     # push rax
+    kb(0x53)                     # push rbx
+    kb(0x52)                     # push rdx
+    kb(0x66)
+    kb(0xBA)
+    kw(0x60)                     # mov dx, 0x60
+    kb(0xEC)                     # in al, dx
+    kb(0x48)
+    kb(0xBB)
+    kq(bufer)                    # movabs rbx, bufer
+    kb(0x8B)
+    kb(0x13)                     # mov edx, [rbx]      (baş)
+    kb(0x81)
+    kb(0xE2)
+    kd(255)                      # and edx, 255
+    kb(0x88)
+    kb(0x44)
+    kb(0x13)
+    kb(0x10)                     # mov [rbx+rdx+16], al
+    kb(0x8B)
+    kb(0x13)                     # mov edx, [rbx]
+    kb(0xFF)
+    kb(0xC2)                     # inc edx
+    kb(0x89)
+    kb(0x13)                     # mov [rbx], edx
+    kod_eoi(slave)
+    kb(0x5A)                     # pop rdx
+    kb(0x5B)                     # pop rbx
+    kb(0x58)                     # pop rax
+    kb(0x48)
+    kb(0xCF)                     # iretq
+    qaytar baş
+bitdi
+
+# Taymer: sayğacı artırır
+funksiya isr_taymer()
+    dəyişən baş = kəs_p
+    kb(0x50)                     # push rax
+    kb(0x53)                     # push rbx
+    kb(0x52)                     # push rdx
+    kb(0x48)
+    kb(0xBB)
+    kq(TİK)                      # movabs rbx, TİK
+    kb(0x48)
+    kb(0x8B)
+    kb(0x03)                     # mov rax, [rbx]
+    kb(0x48)
+    kb(0xFF)
+    kb(0xC0)                     # inc rax
+    kb(0x48)
+    kb(0x89)
+    kb(0x03)                     # mov [rbx], rax
+    kod_eoi(yalan)
+    kb(0x5A)
+    kb(0x5B)
+    kb(0x58)
+    kb(0x48)
+    kb(0xCF)                     # iretq
+    qaytar baş
+bitdi
+
+# İstifadə olunmayan IRQ: yalnız EOI
+funksiya isr_boş(slave)
+    dəyişən baş = kəs_p
+    kb(0x50)
+    kb(0x52)
+    kod_eoi(slave)
+    kb(0x5A)
+    kb(0x58)
+    kb(0x48)
+    kb(0xCF)
+    qaytar baş
+bitdi
+
+# Prosessor istisnası: nömrəsini yadda saxlayır və dayanır
+funksiya isr_xəta(vektor)
+    dəyişən baş = kəs_p
+    kb(0xFA)                     # cli
+    kb(0x48)
+    kb(0xBB)
+    kq(XƏTA_VEKTOR)              # movabs rbx, XƏTA_VEKTOR
+    kb(0xB8)
+    kd(vektor)                   # mov eax, vektor
+    kb(0x48)
+    kb(0x89)
+    kb(0x03)                     # mov [rbx], rax
+    kb(0xF4)                     # hlt
+    kb(0xEB)
+    kb(0xFE)                     # jmp -2
+    qaytar baş
+bitdi
+
+# ---------------- IDT ----------------
+funksiya idt_qoy(n, ünvan)
+    dəyişən e = IDT_BAZA + n * 16
+    __yaz16(e, ünvan & 0xFFFF)
+    __yaz16(e + 2, 0x08)              # kod seqmenti (yükləyicinin GDT-si)
+    __yaz8(e + 4, 0)
+    __yaz8(e + 5, 0x8E)               # mövcud, kəsmə qapısı, DPL 0
+    __yaz16(e + 6, (ünvan >> 16) & 0xFFFF)
+    __yaz32(e + 8, (ünvan >> 32) & 0xFFFFFFFF)
+    __yaz32(e + 12, 0)
+bitdi
+
+# ---------------- PIC və PIT ----------------
+funksiya pic_qur()
+    __io_yaz8(0x20, 0x11)             # ICW1: başlanğıc
+    __io_yaz8(0xA0, 0x11)
+    __io_yaz8(0x21, 32)               # ICW2: master → 32..39
+    __io_yaz8(0xA1, 40)               # slave → 40..47
+    __io_yaz8(0x21, 4)                # ICW3: slave IRQ2-dədir
+    __io_yaz8(0xA1, 2)
+    __io_yaz8(0x21, 1)                # ICW4: 8086 rejimi
+    __io_yaz8(0xA1, 1)
+    # maska: IRQ0 (taymer), IRQ1 (klaviatura), IRQ2 (kaskad) açıq
+    __io_yaz8(0x21, 0xF8)
+    # slave: IRQ12 (siçan) açıq
+    __io_yaz8(0xA1, 0xEF)
+bitdi
+
+funksiya pit_qur(hz)
+    dəyişən bölən = __böl(1193182, hz)
+    __io_yaz8(0x43, 0x36)             # kanal 0, iki bayt, rejim 3
+    __io_yaz8(0x40, bölən & 255)
+    __io_yaz8(0x40, (bölən >> 8) & 255)
+bitdi
+
+# 8042: klaviatura və siçan üçün kəsmələri aç
+funksiya n8042_kəsmə_aç()
+    __8042_gözlə()
+    __io_yaz8(0x64, 0x20)             # əmr baytını oxu
+    dövr i = 1-dən 100000-ə qədər
+        əgər (__io_oxu8(0x64) & 1) != 0 onda dayan
+    bitdi
+    dəyişən st = __io_oxu8(0x60)
+    st = (st | 3) & 0xCF              # klaviatura və AUX kəsmələri açıq, saatlar işləsin
+    __8042_gözlə()
+    __io_yaz8(0x64, 0x60)
+    __8042_gözlə()
+    __io_yaz8(0x60, st)
+bitdi
+
+# ---------------- halqa buferi ----------------
+funksiya halqa_sıfırla(b)
+    __yaz64(b, 0)
+    __yaz64(b + 8, 0)
+bitdi
+
+funksiya halqa_oxu(b)
+    dəyişən baş = __oxu32(b)
+    dəyişən son = __oxu32(b + 8)
+    əgər baş == son onda qaytar -1
+    dəyişən v = __oxu8(b + 16 + (son & 255))
+    __yaz32(b + 8, son + 1)
+    qaytar v
+bitdi
+
+funksiya klav_oxu() => halqa_oxu(KLAV_BUF)
+funksiya sıçan_oxu() => halqa_oxu(SİÇAN_BUF)
+funksiya tiklər() => __oxu64(TİK)
+
+# ---------------- qurulma ----------------
+funksiya kəs_qur()
+    __kəs_qapat()
+    halqa_sıfırla(KLAV_BUF)
+    halqa_sıfırla(SİÇAN_BUF)
+    __yaz64(TİK, 0)
+    __yaz64(XƏTA_VEKTOR, 0)
+
+    kəs_p = ISR_KOD
+    # 0..31 — prosessor istisnaları
+    dövr v = 0-dan 31-ə qədər
+        idt_qoy(v, isr_xəta(v))
+    bitdi
+    # 32..47 — aparat kəsmələri
+    dövr v = 32-dən 47-ə qədər
+        dəyişən slave = v >= 40
+        dəyişən ünvan = 0
+        əgər v == 32 onda
+            ünvan = isr_taymer()
+        yoxsa əgər v == 33 onda
+            ünvan = isr_port(KLAV_BUF, yalan)
+        yoxsa əgər v == 44 onda
+            ünvan = isr_port(SİÇAN_BUF, doğru)
+        yoxsa
+            ünvan = isr_boş(slave)
+        bitdi
+        idt_qoy(v, ünvan)
+    bitdi
+    # 48..255 — boş
+    dəyişən sərbəst = isr_boş(yalan)
+    dövr v = 48-dən 255-ə qədər
+        idt_qoy(v, sərbəst)
+    bitdi
+
+    __yaz16(IDTR, 256 * 16 - 1)
+    __yaz64(IDTR + 2, IDT_BAZA)
+    __idt_yüklə(IDTR)
+
+    pic_qur()
+    pit_qur(100)
+    n8042_kəsmə_aç()
+    kəs_var = doğru
+    __kəs_aç()
+    qaytar doğru
+bitdi

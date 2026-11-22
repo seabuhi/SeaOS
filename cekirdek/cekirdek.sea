@@ -17,6 +17,7 @@ yüklə "seafs"
 yüklə "paket"
 yüklə "pencere"
 yüklə "sican"
+yüklə "kesme"
 
 # ---------------- boot məlumatı (yükləyici 0x500-ə yazır) ----------------
 BM = 0x500
@@ -254,28 +255,67 @@ funksiya onaltı_rəqəm(x)
     qaytar 55 + x
 bitdi
 
-# Bir simvol gözləyir (klaviatura buferini sorğu ilə oxuyur)
+son_saat_tik = 0
+
+# Saniyə dəyişibsə tapaqdakı saatı yeniləyir (taymer kəsməsinin sayğacı ilə)
+funksiya saat_tik_yoxla()
+    əgər deyil qr_var və_ya deyil kəs_var onda qaytar boş
+    dəyişən t = tiklər()
+    əgər t - son_saat_tik >= 100 onda
+        son_saat_tik = t
+        saat_çək()
+    bitdi
+bitdi
+
+# Skan kodunu simvola çevirir (0 — simvol deyil: shift, buraxma və s.)
+funksiya skan_simvol(s)
+    əgər s == 0xE0 onda qaytar 0
+    əgər s == 0x2A və_ya s == 0x36 onda
+        shift = doğru
+        qaytar 0
+    bitdi
+    əgər s == 0xAA və_ya s == 0xB6 onda
+        shift = yalan
+        qaytar 0
+    bitdi
+    əgər s == 0x3A onda
+        caps = deyil caps
+        qaytar 0
+    bitdi
+    əgər s >= 0x80 onda qaytar 0
+    dəyişən c = 0
+    əgər shift onda c = SKAN_BÖYÜK[s] yoxsa c = SKAN[s]
+    əgər caps və deyil shift və c >= 97 və c <= 122 onda c -= 32
+    qaytar c
+bitdi
+
+# Bir simvol gözləyir.
+#  Kəsmələr qurulubsa: klaviatura və siçan baytları halqa buferindən gəlir,
+#  boş vaxtda prosessor `hlt` ilə dayanır (kəsmə onu oyadır).
+#  Kəsmələr yoxdursa: portlar sorğu ilə oxunur (ehtiyat yol).
 funksiya simvol_gözlə()
     nə qədər ki doğru
-        dəyişən st = __io_oxu8(0x64)
-        əgər (st & 1) != 0 və (st & 0x20) != 0 onda
-            sıçan_bayt(__io_oxu8(0x60))     # siçanın paket baytı
-        yoxsa əgər (st & 1) != 0 onda
-            dəyişən s = __io_oxu8(0x60)
-            əgər s == 0xE0 onda
-                # genişlənmiş kod: növbəti baytı gözlə
-                s = 0
-            yoxsa əgər s == 0x2A və_ya s == 0x36 onda
-                shift = doğru
-            yoxsa əgər s == 0xAA və_ya s == 0xB6 onda
-                shift = yalan
-            yoxsa əgər s == 0x3A onda
-                caps = deyil caps
-            yoxsa əgər s < 0x80 onda
-                dəyişən c = 0
-                əgər shift onda c = SKAN_BÖYÜK[s] yoxsa c = SKAN[s]
-                əgər caps və deyil shift və c >= 97 və c <= 122 onda c -= 32
+        əgər kəs_var onda
+            dəyişən mb = sıçan_oxu()
+            nə qədər ki mb >= 0
+                sıçan_bayt(mb)
+                mb = sıçan_oxu()
+            bitdi
+            saat_tik_yoxla()
+            dəyişən s = klav_oxu()
+            əgər s >= 0 onda
+                dəyişən c = skan_simvol(s)
                 əgər c != 0 onda qaytar c
+            yoxsa
+                __dayan()                   # kəsməyə qədər gözlə
+            bitdi
+        yoxsa
+            dəyişən st = __io_oxu8(0x64)
+            əgər (st & 1) != 0 və (st & 0x20) != 0 onda
+                sıçan_bayt(__io_oxu8(0x60))
+            yoxsa əgər (st & 1) != 0 onda
+                dəyişən c2 = skan_simvol(__io_oxu8(0x60))
+                əgər c2 != 0 onda qaytar c2
             bitdi
         bitdi
     bitdi
@@ -471,6 +511,9 @@ funksiya haqqında_göstər()
     göstər("   Çəkirdəyin ölçüsü : ${__oxu32(BM + BM_ÇƏK_SEKTOR) * 512} bayt")
     göstər("   Yaddaş            : ${__böl(yaddaş_cəmi(), 1048576)} MB")
     göstər("   Boot sürücüsü     : ${onaltılıq(__oxu32(BM + BM_SÜRÜCÜ))}")
+    əgər kəs_var onda
+        göstər("   Kəsmələr          : IDT + PIC, taymer ${tiklər()} tik (100 Hz)")
+    bitdi
     əgər qr_var onda
         göstər("   Ekran             : ${qr_en}x${qr_hünd} qrafika (32 bit), öz şriftimizlə")
     yoxsa
@@ -749,6 +792,7 @@ yoxsa
     ekranı_təmizlə()
     başlıq_çək("SeaOS 0.2   —   Sea dilində yazılmış əməliyyat sistemi")
 bitdi
+kəs_qur()
 rənglə(RƏNG_YAŞIL)
 göstər("")
 göstər("  Çəkirdək uzun rejimdə (64 bit) işə düşdü.")

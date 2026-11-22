@@ -27,7 +27,8 @@ seaos.img  →  virtual maşın / real kompüter
 | **Masaüstü** | Qradientli fon, başlıq zolaqlı pəncərə, kölgə, tapaq (taskbar), "Başlat" düyməsi, canlı saat |
 | **Konsol** | Pəncərənin içində mətn terminalı: sürüşdürmə, rənglər, kursor |
 | **Siçan** | PS/2 siçan (sorğu ilə), öz kursor şəkli, fon bərpası |
-| **Klaviatura** | PS/2, shift/caps, skan kodu cədvəli |
+| **Klaviatura** | PS/2, shift/caps, skan kodu cədvəli, kəsmə ilə halqa buferi |
+| **Kəsmələr** | IDT (256 giriş), PIC yenidən xəritələnib (IRQ → 32..47), PIT 100 Hz; işləyicilərin maşın kodunu çəkirdək özü yazır; boş vaxtda prosessor `hlt` ilə dayanır |
 | **Disk** | ATA PIO (LBA28) oxuma/yazma, IDENTIFY, kəsməsiz rejim (nIEN) |
 | **SeaFS** | Öz qovluq sistemimiz: super blok, blok xəritəsi, inode cədvəli, qovluqlar, fayllar |
 | **SeaPaket** | Paket anbarı diskdə; `paket siyahı`, `paket yüklə` → `/proqramlar/<ad>/` |
@@ -86,6 +87,7 @@ Başqa:   əks <mətn>, hesabla 12 + 30, format
 | `cekirdek/qrafika.sea` | Kadr buferi kitabxanası (piksel, düzbucaqlı, qradient, mətn) |
 | `cekirdek/pencere.sea` | Masaüstü, tapaq, pəncərə, qrafik konsol |
 | `cekirdek/sican.sea` | PS/2 siçan sürücüsü və kursor |
+| `cekirdek/kesme.sea` | IDT, PIC, PIT və kəsmə işləyiciləri (maşın kodu iş vaxtında yazılır) |
 | `cekirdek/disk.sea` | ATA PIO disk sürücüsü |
 | `cekirdek/seafs.sea` | SeaFS qovluq sistemi |
 | `cekirdek/paket.sea` | SeaPaket paket meneceri |
@@ -139,16 +141,40 @@ Yaddaş (uzun rejimdə):
 0x210000         fayl buferi (64 KB)
 0x220000         şrift cədvəli
 0x230000         siçan kursorunun altındakı piksellər
+0x240000         IDT (256 × 16 bayt)
+0x241000         kəsmə işləyicilərinin maşın kodu
+0x243000         klaviatura/siçan halqa buferləri, taymer sayğacı
 0x1000000        yığın (heap) — 16 MB-dan yuxarı
 ```
 
+## Kəsmələr necə işləyir
+
+Kəsmə işləyicisi prosessorun gözlədiyi formatda olmalıdır: registrləri özü saxlamalı və
+`iretq` ilə qayıtmalıdır. Sea funksiyası birbaşa belə işləyə bilmir, ona görə çəkirdək
+işə düşəndə **işləyicilərin maşın kodunu özü yazır** (`cekirdek/kesme.sea`) — yükləyicidə
+olduğu kimi, hər baytı Sea-dan:
+
+```sea
+kb(0x50)              # push rax
+kb(0xEC)              # in al, dx
+kb(0x88) kb(0x44) kb(0x13) kb(0x10)   # mov [rbx+rdx+16], al
+kb(0x48) kb(0xCF)     # iretq
+```
+
+İşləyici yalnız baytı halqa buferinə qoyur və PIC-ə "bitdi" deyir; qalan işi Sea kodu
+buferdən oxuyub görür. Beləliklə:
+
+- klaviatura basılışı itmir (əvvəl uzun disk əməliyyatı zamanı itirdi);
+- siçan qabıq nə iş görürsə-görsün tərpənir;
+- tapaqdakı saat taymer sayğacı ilə hər saniyə yenilənir;
+- boş vaxtda prosessor `hlt` ilə dayanır (əvvəl 100% dolu dövr idi).
+
 ## Növbəti mərhələlər
 
-1. **Kəsmələr (IDT, PIC):** klaviatura, siçan və taymer kəsmələri — sorğu əvəzinə.
-2. **Pəncərə idarəsi:** siçanla klikləmə, "Başlat" menyusu, pəncərənin yerdəyişməsi,
+1. **Pəncərə idarəsi:** siçanla klikləmə, "Başlat" menyusu, pəncərənin yerdəyişməsi,
    bir neçə pəncərə (konsolun məzmunu üçün simvol buferi lazımdır).
 3. **Sea proqramlarının icrası:** `seavm/vm.sea` çəkirdəyə salınsın ki, `/proqramlar`-dakı
    `.sea` faylları SeaOS-un içində işləsin.
-4. **Çoxməsələlilik:** proseslər, planlayıcı.
-5. **Şəbəkə:** virtual kartın sürücüsü, öz TCP/IP yığınımız.
-6. **UEFI yükləyici** və real aparatda sınaq.
+3. **Çoxməsələlilik:** proseslər, planlayıcı.
+4. **Şəbəkə:** virtual kartın sürücüsü, öz TCP/IP yığınımız.
+5. **UEFI yükləyici** və real aparatda sınaq.
