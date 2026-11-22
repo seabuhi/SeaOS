@@ -25,6 +25,7 @@ seaos.img  →  virtual maşın / real kompüter
 | **Qrafika** | Xətti kadr buferi: piksel, düzbucaqlı, qradient, çərçivə, blok köçürmə |
 | **Şrift** | **Öz şriftimiz** — 8×14 xana, 113 hərf, Azərbaycan hərfləri (ə ı ö ü ş ç ğ İ Ə) daxil |
 | **Masaüstü** | Qradientli fon, başlıq zolaqlı pəncərə, kölgə, tapaq (taskbar), "Başlat" düyməsi, canlı saat |
+| **Pəncərə idarəsi** | Siçanla başlıqdan sürükləmə, kiçilt/bağla düymələri, tapaqdan geri açma, "Başlat" menyusu (7 əmr); konsolun məzmunu simvol buferindədir, ona görə pəncərə tərpənəndə bərpa olunur |
 | **Konsol** | Pəncərənin içində mətn terminalı: sürüşdürmə, rənglər, kursor |
 | **Siçan** | PS/2 siçan (sorğu ilə), öz kursor şəkli, fon bərpası |
 | **Klaviatura** | PS/2, shift/caps, skan kodu cədvəli, kəsmə ilə halqa buferi |
@@ -64,6 +65,7 @@ Mühit dəyişənləri: `SEA_QRAFIKA=0` — mətn rejimində yığır; `SEA_CEKI
 
 ```
 Sistem:  kömək, haqqında, saat, yaddaş, disk, rəng <0-15>, yenidən, söndür, təmizlə
+Pəncərə: menyu, pəncərə köçür <x> <y>, pəncərə gizlət, pəncərə göstər
 Qovluq:  siyahı [yol] (ls), keç <yol> (cd), qovluq (pwd), qovluq_yarat (mkdir),
          fayl_yarat, sil (rm)
 Fayl:    yaz <fayl> <mətn>, oxu <fayl> (cat)
@@ -114,7 +116,11 @@ __dayan()   __kəs_aç()   __kəs_qapat()   __saat_tiki()   __idt_yüklə(ünvan
 
 1. **`__` ilə başlayan funksiyalar "xam söz" rejimindədir** — bütün dəyərlər 64 bitlik
    tam ədəddir, orada mətn və siyahı işlətmək olmaz.
-2. **Lüğətin dəyərləri dinamik (etiketli) saxlanılır** (`n` → `2n+1`), ona görə
+2. **`ədəd()` dinamik dəyər qaytarır** — onu qrafika qloballarına (pəncərənin yeri və s.)
+   vermək olmaz: `__yaz32` xam ünvan gözləyir, dinamik dəyər isə `2n+1` kimi etiketlidir
+   (bir dəfə bu, üç qat yanlış ünvana yazıb prosessoru "triple fault"-a saldı). Çəkirdəkdə
+   `mətn_ədəd()` funksiyası var — nəticəsi həmişə ədəd tipindədir.
+3. **Lüğətin dəyərləri də dinamik saxlanılır** (`n` → `2n+1`), ona görə
    `__yaz64()`, `__böl()` kimi aşağı səviyyəli funksiyalara lüğət sahəsi vermək olmaz.
    SeaFS-də inode və şriftdə indeks cədvəli məhz buna görə **ədəd siyahısıdır**.
 

@@ -3,6 +3,10 @@
 #
 #  Windows-vari görünüş: qradientli masaüstü, aşağıda tapaq (taskbar),
 #  başlıq zolaqlı pəncərə; pəncərənin içində isə Linux-vari qabıq.
+#
+#  Pəncərə siçanla başlıq zolağından sürüklənir, kiçildilir, bağlanır;
+#  "Başlat" menyusundan əmrlər işə salınır. Konsolun məzmunu simvol
+#  buferində saxlanılır ki, pəncərə yerini dəyişəndə bərpa olunsun.
 # ===============================================================
 yüklə "qrafika"
 
@@ -24,6 +28,8 @@ R_SARI = 0xF2D06B
 R_QIRMIZI = 0xF07070
 R_MAVİ = 0x74C0FC
 R_BOZ = 0x9AA3B2
+R_MENYU_FON = 0x1A2232
+R_MENYU_SEÇİM = 0x2B6CB0
 
 # VGA rəng nömrələri (0-15) → RGB
 funksiya rəng_rgb(i)
@@ -45,13 +51,25 @@ funksiya rəng_rgb(i)
     qaytar 0xFFFFFF
 bitdi
 
-# ---------------- ölçülər ----------------
+# ---------------- ölçülər və vəziyyət ----------------
 TAPAQ_HÜND = 34
 BAŞLIQ_HÜND = 26
-PƏN_X = 32
-PƏN_Y = 48
+BAŞLAT_EN = 92
+TAPAQ_PƏN_X = 108
+TAPAQ_PƏN_EN = 180
+MENYU_EN = 230
+MENYU_SƏTİR = 24
+
+pən_x = 32
+pən_y = 48
 pən_en = 960
 pən_hünd = 640
+pən_görünür = doğru
+pən_başlıq = "SeaOS Qabığı  —  sea"
+
+menyu_açıq = yalan
+menyu_adlar = []
+menyu_əmrlər = []
 
 # qabığın mətn sahəsi
 kons_x = 0
@@ -61,20 +79,40 @@ kons_sətir_say = 0
 kons_sütun = 0
 kons_sətir = 0
 kons_rəng = R_MƏTN
+kons_kod = []                    # hər xananın simvolu
+kons_rəngi = []                  # hər xananın rəngi
+
+funksiya menyu_qur()
+    menyu_adlar = ["Komek", "Saat", "Yaddas xeritesi", "Disk ve SeaFS", "Paketler", "Ekrani temizle", "Yeniden baslat"]
+    menyu_əmrlər = ["komek", "saat", "yaddas", "disk", "paket siyahi", "temizle", "yeniden"]
+bitdi
 
 funksiya pəncərə_hesabla()
-    pən_en = qr_en - 2 * PƏN_X
-    pən_hünd = qr_hünd - PƏN_Y - TAPAQ_HÜND - 16
-    kons_x = PƏN_X + 8
-    kons_y = PƏN_Y + BAŞLIQ_HÜND + 6
-    kons_sütun_say = __böl(pən_en - 16, ŞRİFT_EN)
-    kons_sətir_say = __böl(pən_hünd - BAŞLIQ_HÜND - 12, ŞRİFT_HÜND)
+    kons_x = pən_x + 8
+    kons_y = pən_y + BAŞLIQ_HÜND + 6
+    dəyişən yeni_sütun = __böl(pən_en - 16, ŞRİFT_EN)
+    dəyişən yeni_sətir = __böl(pən_hünd - BAŞLIQ_HÜND - 12, ŞRİFT_HÜND)
+    əgər yeni_sütun != kons_sütun_say və_ya yeni_sətir != kons_sətir_say onda
+        kons_sütun_say = yeni_sütun
+        kons_sətir_say = yeni_sətir
+        kons_bufer_qur()
+    bitdi
+bitdi
+
+funksiya kons_bufer_qur()
+    kons_kod = []
+    kons_rəngi = []
+    dövr i = 0-dan kons_sütun_say * kons_sətir_say - 1-ə qədər
+        kons_kod.əlavə_et(32)
+        kons_rəngi.əlavə_et(R_MƏTN)
+    bitdi
+    kons_sütun = 0
+    kons_sətir = 0
 bitdi
 
 # ---------------- masaüstü ----------------
 funksiya masaüstü_çək()
     qr_qradient(0, 0, qr_en, qr_hünd - TAPAQ_HÜND, R_MASA_ÜST, R_MASA_ALT)
-    # sol yuxarıda loqo
     qr_mətn(16, 12, "SeaOS", 0xFFFFFF, -1)
     qr_mətn(16, 28, "Sea dilində yazılmış sistem", 0x8FB4DC, -1)
 bitdi
@@ -83,14 +121,21 @@ funksiya tapaq_çək()
     dəyişən y = qr_hünd - TAPAQ_HÜND
     qr_doldur(0, y, qr_en, TAPAQ_HÜND, R_TAPAQ)
     qr_doldur(0, y, qr_en, 1, R_TAPAQ_XƏTT)
-    # "Başlat" düyməsi
-    qr_qradient(6, y + 5, 92, TAPAQ_HÜND - 10, R_DÜYMƏ_İŞIQ, R_DÜYMƏ)
-    qr_çərçivə(6, y + 5, 92, TAPAQ_HÜND - 10, 0x5FA8E8)
+    dəyişən üst = R_DÜYMƏ_İŞIQ
+    dəyişən alt = R_DÜYMƏ
+    əgər menyu_açıq onda
+        üst = R_DÜYMƏ
+        alt = R_DÜYMƏ_İŞIQ
+    bitdi
+    qr_qradient(6, y + 5, BAŞLAT_EN, TAPAQ_HÜND - 10, üst, alt)
+    qr_çərçivə(6, y + 5, BAŞLAT_EN, TAPAQ_HÜND - 10, 0x5FA8E8)
     qr_mətn(20, y + 10, "Başlat", 0xFFFFFF, -1)
     # açıq pəncərənin düyməsi
-    qr_doldur(108, y + 5, 180, TAPAQ_HÜND - 10, 0x2A3140)
-    qr_çərçivə(108, y + 5, 180, TAPAQ_HÜND - 10, R_ÇƏRÇİVƏ)
-    qr_mətn(118, y + 10, "Qabıq", 0xC8D2E0, -1)
+    dəyişən fon = 0x2A3140
+    əgər deyil pən_görünür onda fon = 0x222836
+    qr_doldur(TAPAQ_PƏN_X, y + 5, TAPAQ_PƏN_EN, TAPAQ_HÜND - 10, fon)
+    qr_çərçivə(TAPAQ_PƏN_X, y + 5, TAPAQ_PƏN_EN, TAPAQ_HÜND - 10, R_ÇƏRÇİVƏ)
+    qr_mətn(TAPAQ_PƏN_X + 10, y + 10, "Qabıq", 0xC8D2E0, -1)
     saat_çək()
 bitdi
 
@@ -104,45 +149,131 @@ funksiya saat_çək()
     sıçan_çək()
 bitdi
 
+# ---------------- Başlat menyusu ----------------
+funksiya menyu_hünd() => uzunluq(menyu_adlar) * MENYU_SƏTİR + 10
+
+funksiya menyu_y() => qr_hünd - TAPAQ_HÜND - menyu_hünd()
+
+funksiya menyu_çək()
+    əgər deyil menyu_açıq onda qaytar boş
+    dəyişən y = menyu_y()
+    qr_doldur(6, y, MENYU_EN, menyu_hünd(), R_MENYU_FON)
+    qr_çərçivə(6, y, MENYU_EN, menyu_hünd(), 0x5FA8E8)
+    qr_doldur(6, y, 6, menyu_hünd(), R_BAŞLIQ_ALT)
+    dövr i = 0-dan uzunluq(menyu_adlar) - 1-ə qədər
+        qr_mətn(24, y + 8 + i * MENYU_SƏTİR, menyu_adlar[i], 0xD8DEE9, -1)
+    bitdi
+bitdi
+
+funksiya menyu_bağla()
+    əgər deyil menyu_açıq onda qaytar boş
+    menyu_açıq = yalan
+    ekran_yenilə()
+bitdi
+
 # ---------------- pəncərə ----------------
-funksiya pəncərə_çək(başlıq)
-    # kölgə
-    qr_doldur(PƏN_X + 4, PƏN_Y + pən_hünd, pən_en, 4, 0x050A14)
-    qr_doldur(PƏN_X + pən_en, PƏN_Y + 4, 4, pən_hünd, 0x050A14)
-    # çərçivə və fon
-    qr_doldur(PƏN_X, PƏN_Y, pən_en, pən_hünd, R_PƏNCƏRƏ_FON)
-    qr_çərçivə(PƏN_X, PƏN_Y, pən_en, pən_hünd, R_ÇƏRÇİVƏ)
-    # başlıq zolağı
-    qr_qradient(PƏN_X + 1, PƏN_Y + 1, pən_en - 2, BAŞLIQ_HÜND, R_BAŞLIQ_ÜST, R_BAŞLIQ_ALT)
-    qr_mətn(PƏN_X + 10, PƏN_Y + 7, başlıq, R_BAŞLIQ_MƏTN, -1)
-    # sağdakı düymələr: _ □ ×
-    dəyişən bx = PƏN_X + pən_en - 76
+funksiya pəncərə_çək()
+    əgər deyil pən_görünür onda qaytar boş
+    qr_doldur(pən_x + 4, pən_y + pən_hünd, pən_en, 4, 0x050A14)
+    qr_doldur(pən_x + pən_en, pən_y + 4, 4, pən_hünd, 0x050A14)
+    qr_doldur(pən_x, pən_y, pən_en, pən_hünd, R_PƏNCƏRƏ_FON)
+    qr_çərçivə(pən_x, pən_y, pən_en, pən_hünd, R_ÇƏRÇİVƏ)
+    qr_qradient(pən_x + 1, pən_y + 1, pən_en - 2, BAŞLIQ_HÜND, R_BAŞLIQ_ÜST, R_BAŞLIQ_ALT)
+    qr_mətn(pən_x + 10, pən_y + 7, pən_başlıq, R_BAŞLIQ_MƏTN, -1)
+    dəyişən bx = pən_x + pən_en - 76
     dövr i = 0-dan 2-ə qədər
         dəyişən rəng = 0x2F6AA8
         əgər i == 2 onda rəng = 0xC04040
-        qr_doldur(bx + i * 24, PƏN_Y + 6, 18, 14, rəng)
-        qr_çərçivə(bx + i * 24, PƏN_Y + 6, 18, 14, 0x76B2EA)
+        qr_doldur(bx + i * 24, pən_y + 6, 18, 14, rəng)
+        qr_çərçivə(bx + i * 24, pən_y + 6, 18, 14, 0x76B2EA)
     bitdi
-    qr_mətn(bx + 5, PƏN_Y + 7, "_", 0xFFFFFF, -1)
-    qr_mətn(bx + 29, PƏN_Y + 7, "o", 0xFFFFFF, -1)
-    qr_mətn(bx + 53, PƏN_Y + 7, "x", 0xFFFFFF, -1)
+    qr_mətn(bx + 5, pən_y + 7, "_", 0xFFFFFF, -1)
+    qr_mətn(bx + 29, pən_y + 7, "o", 0xFFFFFF, -1)
+    qr_mətn(bx + 53, pən_y + 7, "x", 0xFFFFFF, -1)
 bitdi
 
 # ---------------- qrafik konsol ----------------
+# Tapaq həmişə üstdədir: konsolun ondan aşağı düşən sətirləri çəkilmir
+funksiya kons_sətir_görünür(sətir)
+    əgər deyil pən_görünür onda qaytar yalan
+    dəyişən y = kons_y + sətir * ŞRİFT_HÜND
+    qaytar y >= 0 və y + ŞRİFT_HÜND <= qr_hünd - TAPAQ_HÜND
+bitdi
+
+# Konsolun görünən hissəsinin hündürlüyü (piksellə)
+funksiya kons_görünən_hünd()
+    dəyişən h = kons_sətir_say * ŞRİFT_HÜND
+    dəyişən maks = qr_hünd - TAPAQ_HÜND - kons_y
+    əgər h > maks onda h = maks
+    əgər h < 0 onda h = 0
+    qaytar h
+bitdi
+
+funksiya kons_xana_çək(sütun, sətir)
+    əgər deyil kons_sətir_görünür(sətir) onda qaytar boş
+    dəyişən i = sətir * kons_sütun_say + sütun
+    qr_hərf(kons_x + sütun * ŞRİFT_EN, kons_y + sətir * ŞRİFT_HÜND, kons_kod[i], kons_rəngi[i], R_PƏNCƏRƏ_FON)
+bitdi
+
+funksiya kons_yenidən_çək()
+    əgər deyil pən_görünür onda qaytar boş
+    qr_doldur(pən_x + 1, pən_y + BAŞLIQ_HÜND + 1, pən_en - 2, pən_hünd - BAŞLIQ_HÜND - 2, R_PƏNCƏRƏ_FON)
+    dövr s = 0-dan kons_sətir_say - 1-ə qədər
+        dövr c = 0-dan kons_sütun_say - 1-ə qədər
+            dəyişən i = s * kons_sütun_say + c
+            əgər kons_kod[i] != 32 onda kons_xana_çək(c, s)
+        bitdi
+    bitdi
+    kons_kursor(doğru)
+bitdi
+
+# Bütün ekranı yenidən çəkir (pəncərə tərpənəndə, menyu bağlananda)
+funksiya ekran_yenilə()
+    sıçan_sil()
+    sıçan_kilid = doğru
+    masaüstü_çək()
+    pəncərə_çək()
+    kons_yenidən_çək()
+    tapaq_çək()
+    menyu_çək()
+    sıçan_kilid = yalan
+    sıçan_çək()
+bitdi
+
 funksiya kons_təmizlə()
-    qr_doldur(PƏN_X + 1, PƏN_Y + BAŞLIQ_HÜND + 1, pən_en - 2, pən_hünd - BAŞLIQ_HÜND - 2, R_PƏNCƏRƏ_FON)
+    dövr i = 0-dan kons_sütun_say * kons_sətir_say - 1-ə qədər
+        kons_kod[i] = 32
+        kons_rəngi[i] = R_MƏTN
+    bitdi
     kons_sütun = 0
     kons_sətir = 0
+    əgər pən_görünür onda
+        qr_doldur(pən_x + 1, pən_y + BAŞLIQ_HÜND + 1, pən_en - 2, pən_hünd - BAŞLIQ_HÜND - 2, R_PƏNCƏRƏ_FON)
+    bitdi
 bitdi
 
 funksiya kons_sürüşdür()
-    dəyişən h = kons_sətir_say * ŞRİFT_HÜND
-    qr_köçür(kons_x, kons_y, kons_y + ŞRİFT_HÜND, kons_sütun_say * ŞRİFT_EN, h - ŞRİFT_HÜND)
-    qr_doldur(kons_x, kons_y + h - ŞRİFT_HÜND, kons_sütun_say * ŞRİFT_EN, ŞRİFT_HÜND, R_PƏNCƏRƏ_FON)
+    # bufer bir sətir yuxarı
+    dövr i = 0-dan (kons_sətir_say - 1) * kons_sütun_say - 1-ə qədər
+        kons_kod[i] = kons_kod[i + kons_sütun_say]
+        kons_rəngi[i] = kons_rəngi[i + kons_sütun_say]
+    bitdi
+    dövr i = (kons_sətir_say - 1) * kons_sütun_say-dan kons_sətir_say * kons_sütun_say - 1-ə qədər
+        kons_kod[i] = 32
+        kons_rəngi[i] = R_MƏTN
+    bitdi
+    əgər pən_görünür onda
+        dəyişən h = kons_görünən_hünd()
+        əgər h > ŞRİFT_HÜND onda
+            qr_köçür(kons_x, kons_y, kons_y + ŞRİFT_HÜND, kons_sütun_say * ŞRİFT_EN, h - ŞRİFT_HÜND)
+            qr_doldur(kons_x, kons_y + h - ŞRİFT_HÜND, kons_sütun_say * ŞRİFT_EN, ŞRİFT_HÜND, R_PƏNCƏRƏ_FON)
+        bitdi
+    bitdi
     kons_sətir -= 1
 bitdi
 
 funksiya kons_kursor(göstər)
+    əgər deyil kons_sətir_görünür(kons_sətir) onda qaytar boş
     dəyişən rəng = R_PƏNCƏRƏ_FON
     əgər göstər onda rəng = R_YAŞIL
     qr_doldur(kons_x + kons_sütun * ŞRİFT_EN, kons_y + kons_sətir * ŞRİFT_HÜND + ŞRİFT_HÜND - 2, ŞRİFT_EN, 2, rəng)
@@ -158,13 +289,18 @@ funksiya kons_simvol(kod)
     yoxsa əgər kod == 8 onda
         əgər kons_sütun > 0 onda
             kons_sütun -= 1
-            qr_doldur(kons_x + kons_sütun * ŞRİFT_EN, kons_y + kons_sətir * ŞRİFT_HÜND, ŞRİFT_EN, ŞRİFT_HÜND, R_PƏNCƏRƏ_FON)
+            kons_kod[kons_sətir * kons_sütun_say + kons_sütun] = 32
+            əgər kons_sətir_görünür(kons_sətir) onda
+                qr_doldur(kons_x + kons_sütun * ŞRİFT_EN, kons_y + kons_sətir * ŞRİFT_HÜND, ŞRİFT_EN, ŞRİFT_HÜND, R_PƏNCƏRƏ_FON)
+            bitdi
         bitdi
     yoxsa əgər kod == 9 onda
-        dəyişən n = 4 - __qalıq(kons_sütun, 4)
-        kons_sütun += n
+        kons_sütun += 4 - __qalıq(kons_sütun, 4)
     yoxsa
-        qr_hərf(kons_x + kons_sütun * ŞRİFT_EN, kons_y + kons_sətir * ŞRİFT_HÜND, kod, kons_rəng, R_PƏNCƏRƏ_FON)
+        dəyişən i = kons_sətir * kons_sütun_say + kons_sütun
+        kons_kod[i] = kod
+        kons_rəngi[i] = kons_rəng
+        əgər pən_görünür onda kons_xana_çək(kons_sütun, kons_sətir)
         kons_sütun += 1
     bitdi
     əgər kons_sütun >= kons_sütun_say onda
@@ -178,9 +314,102 @@ funksiya kons_simvol(kod)
 bitdi
 
 funksiya masaüstü_qur(başlıq)
+    pən_başlıq = başlıq
+    menyu_qur()
+    pən_en = qr_en - 2 * pən_x
+    pən_hünd = qr_hünd - pən_y - TAPAQ_HÜND - 16
     pəncərə_hesabla()
     masaüstü_çək()
+    pəncərə_çək()
     tapaq_çək()
-    pəncərə_çək(başlıq)
-    kons_təmizlə()
+bitdi
+
+# ===============================================================
+#  Siçanla idarə
+# ===============================================================
+sürükləmə = yalan
+sürük_dx = 0
+sürük_dy = 0
+
+funksiya sahədədir(x, y, sx, sy, sen, shünd) => x >= sx və x < sx + sen və y >= sy və y < sy + shünd
+
+# Menyudan əmr seçildi: qabığa yazılacaq mətn kimi verilir
+funksiya menyu_seç(i)
+    menyu_açıq = yalan
+    ekran_yenilə()
+    əgər i >= 0 və i < uzunluq(menyu_əmrlər) onda giriş_əlavə(menyu_əmrlər[i] + "\n")
+bitdi
+
+funksiya pəncərə_gizlət()
+    pən_görünür = yalan
+    ekran_yenilə()
+bitdi
+
+funksiya pəncərə_göstər()
+    pən_görünür = doğru
+    ekran_yenilə()
+bitdi
+
+# Siçanın sol düyməsi basıldı
+funksiya klik_başla(x, y)
+    dəyişən tapaq_y = qr_hünd - TAPAQ_HÜND
+    # Başlat düyməsi
+    əgər sahədədir(x, y, 6, tapaq_y + 5, BAŞLAT_EN, TAPAQ_HÜND - 10) onda
+        menyu_açıq = deyil menyu_açıq
+        ekran_yenilə()
+        qaytar boş
+    bitdi
+    # tapaqdakı pəncərə düyməsi
+    əgər sahədədir(x, y, TAPAQ_PƏN_X, tapaq_y + 5, TAPAQ_PƏN_EN, TAPAQ_HÜND - 10) onda
+        əgər pən_görünür onda pəncərə_gizlət() yoxsa pəncərə_göstər()
+        qaytar boş
+    bitdi
+    # açıq menyu
+    əgər menyu_açıq onda
+        dəyişən my = menyu_y()
+        əgər sahədədir(x, y, 6, my, MENYU_EN, menyu_hünd()) onda
+            menyu_seç(__böl(y - my - 8, MENYU_SƏTİR))
+        yoxsa
+            menyu_bağla()
+        bitdi
+        qaytar boş
+    bitdi
+    əgər deyil pən_görünür onda qaytar boş
+    # pəncərənin düymələri
+    dəyişən bx = pən_x + pən_en - 76
+    əgər sahədədir(x, y, bx, pən_y + 6, 18, 14) onda
+        pəncərə_gizlət()
+        qaytar boş
+    bitdi
+    əgər sahədədir(x, y, bx + 48, pən_y + 6, 18, 14) onda
+        pəncərə_gizlət()
+        qaytar boş
+    bitdi
+    # başlıq zolağı: sürükləməyə başla
+    əgər sahədədir(x, y, pən_x, pən_y, pən_en - 80, BAŞLIQ_HÜND) onda
+        sürükləmə = doğru
+        sürük_dx = x - pən_x
+        sürük_dy = y - pən_y
+    bitdi
+bitdi
+
+funksiya klik_bitir(x, y)
+    sürükləmə = yalan
+bitdi
+
+# Siçan basılı halda tərpənir
+funksiya sürüklə(x, y)
+    əgər deyil sürükləmə onda qaytar boş
+    dəyişən yeni_x = x - sürük_dx
+    dəyişən yeni_y = y - sürük_dy
+    əgər yeni_x < -pən_en + 120 onda yeni_x = -pən_en + 120
+    əgər yeni_y < 0 onda yeni_y = 0
+    əgər yeni_x > qr_en - 120 onda yeni_x = qr_en - 120
+    əgər yeni_y > qr_hünd - TAPAQ_HÜND - BAŞLIQ_HÜND onda yeni_y = qr_hünd - TAPAQ_HÜND - BAŞLIQ_HÜND
+    əgər yeni_x == pən_x və yeni_y == pən_y onda qaytar boş
+    pən_x = yeni_x
+    pən_y = yeni_y
+    kons_x = pən_x + 8
+    kons_y = pən_y + BAŞLIQ_HÜND + 6
+    ekran_yenilə()
 bitdi

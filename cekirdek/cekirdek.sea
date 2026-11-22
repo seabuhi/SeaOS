@@ -256,6 +256,26 @@ funksiya onaltı_rəqəm(x)
 bitdi
 
 son_saat_tik = 0
+gözləyən_giriş = ""              # menyudan gələn əmr qabığa yazılırmış kimi verilir
+sol_əvvəl = yalan                # siçanın sol düyməsinin keçmiş vəziyyəti
+
+# Menyudan və ya başqa yerdən qabığa mətn göndərir
+funksiya giriş_əlavə(m)
+    gözləyən_giriş += m
+bitdi
+
+# Siçanın baytlarını götürür, düymə hadisələrini emal edir
+funksiya sıçan_yoxla()
+    dəyişən mb = sıçan_oxu()
+    nə qədər ki mb >= 0
+        sıçan_bayt(mb)
+        mb = sıçan_oxu()
+    bitdi
+    əgər sıçan_sol və deyil sol_əvvəl onda klik_başla(sıçan_x, sıçan_y)
+    əgər deyil sıçan_sol və sol_əvvəl onda klik_bitir(sıçan_x, sıçan_y)
+    əgər sıçan_sol və sürükləmə onda sürüklə(sıçan_x, sıçan_y)
+    sol_əvvəl = sıçan_sol
+bitdi
 
 # Saniyə dəyişibsə tapaqdakı saatı yeniləyir (taymer kəsməsinin sayğacı ilə)
 funksiya saat_tik_yoxla()
@@ -295,12 +315,13 @@ bitdi
 #  Kəsmələr yoxdursa: portlar sorğu ilə oxunur (ehtiyat yol).
 funksiya simvol_gözlə()
     nə qədər ki doğru
+        əgər uzunluq(gözləyən_giriş) > 0 onda
+            dəyişən g = mətn_baytları(gözləyən_giriş)[0]
+            gözləyən_giriş = gözləyən_giriş.kəs(1)
+            qaytar g
+        bitdi
         əgər kəs_var onda
-            dəyişən mb = sıçan_oxu()
-            nə qədər ki mb >= 0
-                sıçan_bayt(mb)
-                mb = sıçan_oxu()
-            bitdi
+            əgər qr_var onda sıçan_yoxla()
             saat_tik_yoxla()
             dəyişən s = klav_oxu()
             əgər s >= 0 onda
@@ -474,6 +495,8 @@ funksiya kömək_göstər()
     göstər("  əks <mətn>         mətni geri yazır")
     göstər("  hesabla <a> <op> <b>   sadə hesablama")
     göstər("  rəng <0-15>        mətn rəngi")
+    göstər("  menyu              Başlat menyusunu açır/bağlayır")
+    göstər("  pəncərə köçür x y  pəncərəni köçürür (gizlət / göstər)")
     göstər("")
     rənglə(RƏNG_SARI)
     göstər("SeaFS (qovluq sistemi):")
@@ -701,6 +724,59 @@ funksiya əmr_disk()
     bitdi
 bitdi
 
+# Mətndən ədəd — nəticəsi həmişə ədəd tipindədir.
+# (Daxili ədəd() funksiyası dinamik dəyər qaytarır; onu qrafika qloballarına
+#  vermək olmaz, çünki __yaz32 xam ünvan gözləyir.)
+funksiya mətn_ədəd(m)
+    dəyişən b = mətn_baytları(m)
+    dəyişən n = 0
+    dəyişən mənfi = yalan
+    dövr i = 0-dan uzunluq(b) - 1-ə qədər
+        dəyişən c = b[i]
+        əgər i == 0 və c == 45 onda
+            mənfi = doğru
+        yoxsa əgər c >= 48 və c <= 57 onda
+            n = n * 10 + (c - 48)
+        bitdi
+    bitdi
+    əgər mənfi onda qaytar 0 - n
+    qaytar n
+bitdi
+
+# Pəncərəni klaviatura ilə idarə etmək (siçansız da işləsin)
+funksiya əmr_pəncərə(hissə)
+    əgər deyil qr_var onda
+        göstər("Pəncərə yalnız qrafika rejimində var")
+        qaytar boş
+    bitdi
+    əgər uzunluq(hissə) < 2 onda
+        göstər("İstifadə: pəncərə gizlət | göstər | köçür <x> <y>")
+        göstər("Cari yer: ${pən_x}, ${pən_y}   ölçü: ${pən_en}x${pən_hünd}")
+        qaytar boş
+    bitdi
+    dəyişən alt = hissə[1]
+    əgər alt == "gizlət" və_ya alt == "gizlet" onda
+        pəncərə_gizlət()
+    yoxsa əgər alt == "göstər" və_ya alt == "goster" onda
+        pəncərə_göstər()
+    yoxsa əgər alt == "köçür" və_ya alt == "kocur" onda
+        əgər uzunluq(hissə) < 4 onda
+            göstər("İstifadə: pəncərə köçür <x> <y>")
+            qaytar boş
+        bitdi
+        pən_x = mətn_ədəd(hissə[2])
+        pən_y = mətn_ədəd(hissə[3])
+        əgər pən_x > qr_en - 120 onda pən_x = qr_en - 120
+        əgər pən_y > qr_hünd - TAPAQ_HÜND - BAŞLIQ_HÜND onda pən_y = qr_hünd - TAPAQ_HÜND - BAŞLIQ_HÜND
+        əgər pən_y < 0 onda pən_y = 0
+        kons_x = pən_x + 8
+        kons_y = pən_y + BAŞLIQ_HÜND + 6
+        ekran_yenilə()
+    yoxsa
+        göstər("Bilinməyən alt əmr: ${alt}")
+    bitdi
+bitdi
+
 funksiya yenidən_başlat()
     göstər("Yenidən başlayır...")
     # 8042 klaviatura nəzarətçisi ilə prosessor sıfırlanır
@@ -719,7 +795,8 @@ funksiya əmri_işlət(sətir)
         kömək_göstər()
     yoxsa əgər əmr == "təmizlə" və_ya əmr == "temizle" onda
         əgər qr_var onda
-            masaüstü_qur("SeaOS Qabığı  —  sea")
+            kons_təmizlə()
+            ekran_yenilə()
         yoxsa
             ekranı_təmizlə()
             başlıq_çək("SeaOS 0.2   —   Sea dilində yazılmış əməliyyat sistemi")
@@ -739,6 +816,15 @@ funksiya əmri_işlət(sətir)
         göstər(m)
     yoxsa əgər əmr == "hesabla" onda
         hesabla(hissə)
+    yoxsa əgər əmr == "menyu" onda
+        əgər qr_var onda
+            menyu_açıq = deyil menyu_açıq
+            ekran_yenilə()
+        yoxsa
+            göstər("Menyu yalnız qrafika rejimində var")
+        bitdi
+    yoxsa əgər əmr == "pəncərə" və_ya əmr == "pencere" onda
+        əmr_pəncərə(hissə)
     yoxsa əgər əmr == "disk" onda
         əmr_disk()
     yoxsa əgər əmr == "paket" onda
@@ -762,7 +848,7 @@ funksiya əmri_işlət(sətir)
     yoxsa əgər əmr == "sil" və_ya əmr == "rm" onda
         əmr_sil(hissə)
     yoxsa əgər əmr == "rəng" və_ya əmr == "reng" onda
-        əgər uzunluq(hissə) > 1 onda rənglə(ədəd(hissə[1]) & 15) yoxsa göstər("İstifadə: rəng 10")
+        əgər uzunluq(hissə) > 1 onda rənglə(mətn_ədəd(hissə[1]) & 15) yoxsa göstər("İstifadə: rəng 10")
     yoxsa əgər əmr == "yenidən" və_ya əmr == "yeniden" onda
         yenidən_başlat()
     yoxsa əgər əmr == "söndür" və_ya əmr == "sondur" onda

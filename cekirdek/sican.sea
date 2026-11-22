@@ -22,6 +22,7 @@ sıçan_mərhələ = 0
 sıçan_b0 = 0
 sıçan_b1 = 0
 sıçan_görünür = yalan
+sıçan_kilid = yalan              # ekran yenilənəndə kursor çəkilməsin
 sıçan_naxış = []
 
 funksiya __s8042_gözlə_yaz()
@@ -97,6 +98,7 @@ bitdi
 
 # Kursorun altındakı sahəni saxlayır və oxu çəkir
 funksiya sıçan_çək()
+    əgər sıçan_kilid onda qaytar boş
     əgər deyil sıçan_var və_ya sıçan_görünür onda qaytar boş
     dövr r = 0-dan SİÇAN_HÜND - 1-ə qədər
         dəyişən y = sıçan_y + r
@@ -121,6 +123,7 @@ funksiya sıçan_çək()
 bitdi
 
 funksiya sıçan_sil()
+    əgər sıçan_kilid onda qaytar boş
     əgər deyil sıçan_var və_ya deyil sıçan_görünür onda qaytar boş
     dövr r = 0-dan SİÇAN_HÜND - 1-ə qədər
         dəyişən y = sıçan_y + r

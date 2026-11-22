@@ -84,16 +84,19 @@ bitdi
 
 # Bir hərf çəkir (fon < 0 — şəffaf)
 funksiya qr_hərf(x, y, kod, rəng, fon)
+    əgər x <= -ŞRİFT_EN və_ya x >= qr_en və_ya y <= -ŞRİFT_HÜND və_ya y >= qr_hünd onda qaytar boş
     dəyişən yer = şrift_yeri(kod)
     dövr r = 0-dan ŞRİFT_HÜND - 1-ə qədər
         dəyişən bit = __oxu8(yer + r)
         dəyişən sıra = qr_fb + (y + r) * qr_sətir + x * 4
         əgər y + r >= 0 və y + r < qr_hünd onda
             dövr c = 0-dan ŞRİFT_EN - 1-ə qədər
-                əgər (bit & (128 >> c)) != 0 onda
-                    __yaz32(sıra + c * 4, rəng)
-                yoxsa əgər fon >= 0 onda
-                    __yaz32(sıra + c * 4, fon)
+                əgər x + c >= 0 və x + c < qr_en onda
+                    əgər (bit & (128 >> c)) != 0 onda
+                        __yaz32(sıra + c * 4, rəng)
+                    yoxsa əgər fon >= 0 onda
+                        __yaz32(sıra + c * 4, fon)
+                    bitdi
                 bitdi
             bitdi
         bitdi
