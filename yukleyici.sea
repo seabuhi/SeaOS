@@ -22,7 +22,7 @@ PARÇA_SEKTOR = 64              # bir dəfəyə oxunan sektor sayı (32 KB)
 SƏH_CƏDVƏL = 0x70000           # səhifə cədvəlləri (PML4, PDPT, 4 × PD)
 ÇƏKİRDƏK_YER = 0x100000        # çəkirdək 1 MB-dan başlayır
 ÇƏKİRDƏK_LBA = 1 + M2_SEKTOR   # çəkirdəyin diskdəki ilk sektoru
-UZUN_STEK = 0x9F000            # uzun rejimdə stek (aşağı doğru)
+UZUN_STEK = 0x3F0000           # uzun rejimdə stek (aşağı doğru, ~2.5 MB; çəkirdək 0x100000-dədir)
 
 # boot məlumat strukturunun ofsetləri
 BM_İMZA = 0                    # "SeaOS\0\0\0"
@@ -392,14 +392,15 @@ funksiya mərhələ2(çəkirdək_sektor, qrafika = yalan)
     a.mov_e_i32(AX, SƏH_CƏDVƏL)
     a.mov_cr_ə(3, AX)               # cr3 = səhifə cədvəli
     a.mov_cr_dən(AX, 4)
-    a.alu_e_i32(A_OR, AX, 0x20)     # CR4.PAE
+    a.alu_e_i32(A_OR, AX, 0x620)    # CR4: PAE | OSFXSR | OSXMMEXCPT (SSE üçün)
     a.mov_cr_ə(4, AX)
     a.mov_e_i32(CX, 0xC0000080)     # EFER
     a.rdmsr()
     a.alu_e_i32(A_OR, AX, 0x100)    # LME
     a.wrmsr()
     a.mov_cr_dən(AX, 0)
-    a.alu_e_i32(A_OR, AX, 0x80000001)   # PG | PE
+    a.alu_e_i32(A_AND, AX, 0xFFFFFFFB)  # CR0.EM = 0 (SSE emulyasiyası söndürülür)
+    a.alu_e_i32(A_OR, AX, 0x80000003)   # PG | PE | MP
     a.mov_cr_ə(0, AX)
     a.jmp_uzaq32(0x08, "uzun_giriş")
 

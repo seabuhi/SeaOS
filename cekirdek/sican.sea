@@ -11,7 +11,7 @@
 
 SİÇAN_EN = 12
 SİÇAN_HÜND = 17
-SİÇAN_SAXLA = 0x230000           # kursorun altındakı piksellər
+SİÇAN_SAXLA = 0x430000           # kursorun altındakı piksellər
 
 sıçan_var = yalan
 sıçan_x = 0

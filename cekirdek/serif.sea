@@ -14,7 +14,7 @@
 
 ŞRİFT_EN = 8
 ŞRİFT_HÜND = 14
-ŞRİFT_BAZA = 0x220000            # bayt cədvəli (hər hərf 14 bayt)
+ŞRİFT_BAZA = 0x420000            # bayt cədvəli (hər hərf 14 bayt)
 
 # Kod nöqtəsi → hərfin sırası. Lüğət yox, ədəd siyahısı işlədilir:
 # lüğətin dəyərləri dinamik olardı, __oxu8/__yaz8 isə xam ədəd gözləyir.

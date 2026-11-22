@@ -10,13 +10,13 @@
 #  PIC-ə "bitdi" deyir. Qalan işi Sea kodu buferdən oxuyub görür.
 # ===============================================================
 
-IDT_BAZA = 0x240000              # 256 × 16 bayt
-ISR_KOD = 0x241000               # işləyicilərin maşın kodu
-KLAV_BUF = 0x243000              # [baş 8][son 8][256 bayt]
-SİÇAN_BUF = 0x243200
-TİK = 0x243400                   # taymerin sayğacı (100 Hz)
-XƏTA_VEKTOR = 0x243408           # prosessor istisnası baş verərsə
-IDTR = 0x243410
+IDT_BAZA = 0x440000              # 256 × 16 bayt
+ISR_KOD = 0x441000               # işləyicilərin maşın kodu
+KLAV_BUF = 0x443000              # [baş 8][son 8][256 bayt]
+SİÇAN_BUF = 0x443200
+TİK = 0x443400                   # taymerin sayğacı (100 Hz)
+XƏTA_VEKTOR = 0x443408           # prosessor istisnası baş verərsə
+IDTR = 0x443410
 
 kəs_var = yalan
 kəs_p = 0                        # maşın kodu yazılan cari ünvan

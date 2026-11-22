@@ -1,0 +1,52 @@
+# ===============================================================
+#  SeaOS-un içində Sea proqramlarını işlədən hissə
+#
+#  Sea-nın öz kompilyatoru (kompilyator/kompilyator.sea) və Sea-da
+#  yazılmış virtual maşını (seavm/vm.sea) birbaşa çəkirdəyin içinə
+#  yığılır. Beləliklə SeaOS özü Sea proqramlarını kompilyasiya edib
+#  icra edir — nə xarici tərcüməçi, nə də kənar kod.
+#
+#     mənbə → kompilyator.sea → bayt-kod → vm.sea → nəticə
+# ===============================================================
+yüklə "../../kompilyator/kompilyator"
+yüklə "../../seavm/vm"
+yüklə "../../seavm/yerli"
+yüklə "../../seavm/az"
+yüklə "../../seavm/aletler"
+yüklə "../../seavm/formatla"
+yüklə "../../seavm/arduino"
+yüklə "../../seavm/lovhe"
+yüklə "../../seavm/aparat"
+yüklə "../../seavm/std"
+yüklə "../../seavm/serial"
+yüklə "../../seavm/veb"
+
+sea_hazır = yalan
+
+# VM xətaları buradan çıxır
+funksiya yaz_xəta(m)
+    yaz(m)
+    __os_boşalt()
+bitdi
+
+funksiya sea_hazırla()
+    əgər sea_hazır onda qaytar boş
+    stek_hazırla()
+    yerliləri_qur()
+    sea_hazır = doğru
+bitdi
+
+# Mənbə mətnini kompilyasiya edib icra edir, çıxış kodunu qaytarır
+funksiya sea_işlət(mənbə, ad)
+    sea_hazırla()
+    vm_sıfırla()
+    əsas_qovluq = qovluğu(ad)
+    dəyişən fk = boş
+    cəhd et
+        fk = mənbəni_kompilyasiya_et(mənbə, ad, yalan)
+    tut e
+        qaytar 65
+    bitdi
+    modullar[ad] = doğru
+    qaytar funksiyanı_icra_et(fk)
+bitdi

@@ -18,6 +18,7 @@ yüklə "paket"
 yüklə "pencere"
 yüklə "sican"
 yüklə "kesme"
+yüklə "seaicra"
 
 # ---------------- boot məlumatı (yükləyici 0x500-ə yazır) ----------------
 BM = 0x500
@@ -448,13 +449,13 @@ funksiya yaddaş_göstər()
         əgər t == 2 onda növ = "ayrılmış"
         əgər t == 3 onda növ = "ACPI"
         əgər t == 4 onda növ = "ACPI NVS"
-        göstər("  ${onaltılıq(ü)}  ${__böl(ö, 1024)} KB  ${növ}")
+        göstər("  ${onaltılıq_mətn(ü)}  ${__böl(ö, 1024)} KB  ${növ}")
     bitdi
     göstər("")
     göstər("Cəmi istifadəyə açıq: ${__böl(yaddaş_cəmi(), 1048576)} MB")
 bitdi
 
-funksiya onaltılıq(v)
+funksiya onaltılıq_mətn(v)
     əgər v == 0 onda qaytar "0x0"
     dəyişən r = ""
     dəyişən x = v
@@ -518,6 +519,11 @@ funksiya kömək_göstər()
     göstər("  paket siyahı       anbardakı paketlər")
     göstər("  paket yüklə <ad>   paketi /proqramlar-a yükləyir")
     göstər("")
+    rənglə(RƏNG_SARI)
+    göstər("Sea proqramları:")
+    rənglə(RƏNG_BOZ)
+    göstər("  işlət <fayl.sea>   proqramı SeaOS-un içində kompilyasiya edib işlədir")
+    göstər("")
     göstər("  yenidən            kompüteri yenidən başladır")
     göstər("  söndür             prosessoru dayandırır")
     göstər("")
@@ -533,7 +539,7 @@ funksiya haqqında_göstər()
     göstər("")
     göstər("   Çəkirdəyin ölçüsü : ${__oxu32(BM + BM_ÇƏK_SEKTOR) * 512} bayt")
     göstər("   Yaddaş            : ${__böl(yaddaş_cəmi(), 1048576)} MB")
-    göstər("   Boot sürücüsü     : ${onaltılıq(__oxu32(BM + BM_SÜRÜCÜ))}")
+    göstər("   Boot sürücüsü     : ${onaltılıq_mətn(__oxu32(BM + BM_SÜRÜCÜ))}")
     əgər kəs_var onda
         göstər("   Kəsmələr          : IDT + PIC, taymer ${tiklər()} tik (100 Hz)")
     bitdi
@@ -724,6 +730,37 @@ funksiya əmr_disk()
     bitdi
 bitdi
 
+# SeaFS-dəki .sea faylını çəkirdəyin içindəki Sea kompilyatoru və VM ilə işlədir
+funksiya əmr_sea_işlət(hissə)
+    əgər deyil fs_yoxla() onda qaytar boş
+    əgər uzunluq(hissə) < 2 onda
+        göstər("İstifadə: işlət <fayl.sea>")
+        qaytar boş
+    bitdi
+    dəyişən i = sf_tap(hissə[1], cari_qovluq)
+    əgər i == 0 onda
+        göstər("Fayl tapılmadı: ${hissə[1]}")
+        qaytar boş
+    bitdi
+    dəyişən nd = sf_inode_oxu(i)
+    əgər nd[İ_NÖV] != 1 onda
+        göstər("Bu fayl deyil: ${hissə[1]}")
+        qaytar boş
+    bitdi
+    dəyişən mənbə = sf_fayl_mətni(nd)
+    rənglə(RƏNG_BOZ)
+    göstər("--- ${hissə[1]} işləyir ---")
+    rənglə(RƏNG_AĞ)
+    dəyişən kod = sea_işlət(mənbə, hissə[1])
+    __os_boşalt()
+    rənglə(RƏNG_BOZ)
+    əgər kod == 0 onda
+        göstər("--- bitdi ---")
+    yoxsa
+        göstər("--- bitdi (çıxış kodu ${kod}) ---")
+    bitdi
+bitdi
+
 # Mətndən ədəd — nəticəsi həmişə ədəd tipindədir.
 # (Daxili ədəd() funksiyası dinamik dəyər qaytarır; onu qrafika qloballarına
 #  vermək olmaz, çünki __yaz32 xam ünvan gözləyir.)
@@ -816,6 +853,8 @@ funksiya əmri_işlət(sətir)
         göstər(m)
     yoxsa əgər əmr == "hesabla" onda
         hesabla(hissə)
+    yoxsa əgər əmr == "işlət" və_ya əmr == "islet" və_ya əmr == "sea" onda
+        əmr_sea_işlət(hissə)
     yoxsa əgər əmr == "menyu" onda
         əgər qr_var onda
             menyu_açıq = deyil menyu_açıq

@@ -23,7 +23,7 @@
 #  dəyərlər dinamik (etiketli) olardı, __yaz64 isə xam ədəd gözləyir.
 # ===============================================================
 
-SEAFS_BAŞ = 2048                 # FS-in diskdəki ilk sektoru
+SEAFS_BAŞ = 8192                 # FS-in diskdəki ilk sektoru (çəkirdəkdən sonra)
 SF_İMZA = 0x0000315346616553     # "SeaFS1\0\0"
 SF_BLOKLAR = 8192                # 4 MB
 SF_İNODE_SAY = 512
@@ -40,10 +40,10 @@ SF_MAKS_ÖLÇÜ = 37888             # (10 + 64) × 512
 İ_BLOK = 5                       # 5..14 — birbaşa bloklar
 
 # İş buferləri (fiziki yaddaş, yığından kənar)
-BUF_A = 0x200000
-BUF_B = 0x200200
-BUF_C = 0x200400
-BUF_FAYL = 0x210000              # fayl məzmunu üçün 64 KB
+BUF_A = 0x400000
+BUF_B = 0x400200
+BUF_C = 0x400400
+BUF_FAYL = 0x410000              # fayl məzmunu üçün 64 KB
 
 # Super blok sahələri (ayrıca qloballar — lüğət dinamik olardı)
 sb_var = yalan

@@ -15,7 +15,7 @@
 #  növbəti "paket" yazısına (və ya sona) qədər.
 # ===============================================================
 
-PAKET_BAŞ = 10240                # anbarın diskdəki ilk sektoru
+PAKET_BAŞ = 16384                # anbarın diskdəki ilk sektoru
 PK_NÖV = 0
 PK_ÖLÇÜ = 8
 PK_AD = 16

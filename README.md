@@ -33,7 +33,8 @@ seaos.img  →  virtual maşın / real kompüter
 | **Disk** | ATA PIO (LBA28) oxuma/yazma, IDENTIFY, kəsməsiz rejim (nIEN) |
 | **SeaFS** | Öz qovluq sistemimiz: super blok, blok xəritəsi, inode cədvəli, qovluqlar, fayllar |
 | **SeaPaket** | Paket anbarı diskdə; `paket siyahı`, `paket yüklə` → `/proqramlar/<ad>/` |
-| **Qabıq** | 25-dən çox əmr, Azərbaycan və latın yazılışı |
+| **Sea proqramları** | Sea-nın öz kompilyatoru və virtual maşını çəkirdəyin içindədir: `işlət <fayl.sea>` proqramı SeaOS-un daxilində kompilyasiya edib icra edir |
+| **Qabıq** | 30-a yaxın əmr, Azərbaycan və latın yazılışı |
 | **Saat** | CMOS real vaxt saatı |
 
 Mətn rejimi (VGA 80×25) ehtiyat yol kimi saxlanılıb: VESA alınmasa, sistem yenə işləyir.
@@ -70,6 +71,7 @@ Qovluq:  siyahı [yol] (ls), keç <yol> (cd), qovluq (pwd), qovluq_yarat (mkdir)
          fayl_yarat, sil (rm)
 Fayl:    yaz <fayl> <mətn>, oxu <fayl> (cat)
 Paket:   paket siyahı, paket yüklə <ad>
+Sea:     işlət <fayl.sea>   (proqramı SeaOS-un içində kompilyasiya edib işlədir)
 Başqa:   əks <mətn>, hesabla 12 + 30, format
 ```
 
@@ -93,6 +95,7 @@ Başqa:   əks <mətn>, hesabla 12 + 30, format
 | `cekirdek/disk.sea` | ATA PIO disk sürücüsü |
 | `cekirdek/seafs.sea` | SeaFS qovluq sistemi |
 | `cekirdek/paket.sea` | SeaPaket paket meneceri |
+| `cekirdek/seaicra.sea` | Sea kompilyatoru + VM-i çəkirdəyə bağlayır (`işlət` əmri) |
 | `paketler/` | Paketlərin mənbəyi (`paket.info` + fayllar) |
 
 ## Kompilyatordakı "çılpaq metal" rejimi
@@ -120,7 +123,10 @@ __dayan()   __kəs_aç()   __kəs_qapat()   __saat_tiki()   __idt_yüklə(ünvan
    vermək olmaz: `__yaz32` xam ünvan gözləyir, dinamik dəyər isə `2n+1` kimi etiketlidir
    (bir dəfə bu, üç qat yanlış ünvana yazıb prosessoru "triple fault"-a saldı). Çəkirdəkdə
    `mətn_ədəd()` funksiyası var — nəticəsi həmişə ədəd tipindədir.
-3. **Lüğətin dəyərləri də dinamik saxlanılır** (`n` → `2n+1`), ona görə
+3. **SSE açılmalıdır:** kəsr ədədlər SSE əmrləri ilə işləyir; `CR4.OSFXSR` qurulmasa
+   və `CR0.EM` təmizlənməsə, ilk kəsr əməliyyatı `#UD` verir və sistem donur. Yükləyici
+   uzun rejimə keçəndə bunu edir (bir dəfə bu, VM-in işə düşməsini ilişdirmişdi).
+4. **Lüğətin dəyərləri də dinamik saxlanılır** (`n` → `2n+1`), ona görə
    `__yaz64()`, `__böl()` kimi aşağı səviyyəli funksiyalara lüğət sahəsi vermək olmaz.
    SeaFS-də inode və şriftdə indeks cədvəli məhz buna görə **ədəd siyahısıdır**.
 
@@ -129,9 +135,9 @@ __dayan()   __kəs_aç()   __kəs_qapat()   __saat_tiki()   __idt_yüklə(ünvan
 ```
 sektor 0         boot sektoru (mərhələ 1)
 sektor 1..48     mərhələ 2
-sektor 49..      çəkirdək (xam binar, 0x100000 ünvanına yüklənir)
-sektor 2048..    SeaFS (4 MB) — ilk dəfə `format` əmri ilə qurulur
-sektor 10240..   paket anbarı
+sektor 49..      çəkirdək (xam binar, 0x100000 ünvanına yüklənir; ~1.4 MB)
+sektor 8192..    SeaFS (4 MB) — ilk dəfə `format` əmri ilə qurulur
+sektor 16384..   paket anbarı
 ```
 
 Yaddaş (uzun rejimdə):
@@ -141,15 +147,15 @@ Yaddaş (uzun rejimdə):
 0x01000          BIOS E820 yaddaş xəritəsi
 0x30000          VESA məlumat blokları (yalnız yüklənmə vaxtı)
 0x70000          səhifə cədvəlləri (ilk 4 GB, 2 MB-lıq səhifələr)
-0x80000-0x9F000  stek
-0x100000         çəkirdək
-0x200000         disk/FS buferləri
-0x210000         fayl buferi (64 KB)
-0x220000         şrift cədvəli
-0x230000         siçan kursorunun altındakı piksellər
-0x240000         IDT (256 × 16 bayt)
-0x241000         kəsmə işləyicilərinin maşın kodu
-0x243000         klaviatura/siçan halqa buferləri, taymer sayğacı
+0x100000         çəkirdək (Sea kompilyatoru və VM də içindədir)
+0x3F0000         stek (aşağı doğru)
+0x400000         disk/FS buferləri
+0x410000         fayl buferi (64 KB)
+0x420000         şrift cədvəli
+0x430000         siçan kursorunun altındakı piksellər
+0x440000         IDT (256 × 16 bayt)
+0x441000         kəsmə işləyicilərinin maşın kodu
+0x443000         klaviatura/siçan halqa buferləri, taymer sayğacı
 0x1000000        yığın (heap) — 16 MB-dan yuxarı
 ```
 
@@ -174,6 +180,36 @@ buferdən oxuyub görür. Beləliklə:
 - siçan qabıq nə iş görürsə-görsün tərpənir;
 - tapaqdakı saat taymer sayğacı ilə hər saniyə yenilənir;
 - boş vaxtda prosessor `hlt` ilə dayanır (əvvəl 100% dolu dövr idi).
+
+## SeaOS-un içində Sea proqramları
+
+Çəkirdəyə Sea-nın **öz kompilyatoru** (`kompilyator/kompilyator.sea`) və **Sea-da
+yazılmış virtual maşını** (`seavm/*.sea`) birbaşa yığılır. Yəni SeaOS Sea proqramını
+özü kompilyasiya edib icra edir:
+
+```
+sea> yaz test.sea print 2 * 21
+12 bayt yazıldı: test.sea
+sea> işlət test.sea
+--- test.sea işləyir ---
+42
+--- bitdi ---
+```
+
+Paketdəki nümunələr də işləyir:
+
+```
+sea> paket yüklə sea-dili
+sea> keç /proqramlar/sea-dili
+sea> işlət dovr.sea        # dövrlər, siyahılar
+sea> işlət sinif.sea       # siniflər, metodlar
+```
+
+Çəkirdək bununla 1.4 MB-a çatdı (əvvəl 240 KB idi): içində parser, bayt-kod
+kompilyatoru, VM, standart kitabxana və bütün aparat sürücüləri var.
+
+**Hələ yoxdur:** proqramın içindən `yüklə` (modul) və fayl funksiyaları — onlar
+SeaFS-ə bağlanmayıb; proqramlar hələlik tək fayl olmalıdır.
 
 ## Növbəti mərhələlər
 

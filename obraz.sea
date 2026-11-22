@@ -9,16 +9,16 @@
 #  Disk düzülüşü:
 #     0            boot sektoru
 #     1..48        2-ci mərhələ
-#     49..         çəkirdək
-#     2048..       SeaFS (4 MB)
-#     10240..      paket anbarı
+#     49..         çəkirdək (Sea kompilyatoru və VM də içindədir)
+#     8192..       SeaFS (4 MB)
+#     16384..      paket anbarı
 # ===============================================================
 yüklə "yukleyici"
 yüklə "anbar"
 
-SEAFS_SEKTOR = 2048
-PAKET_SEKTOR = 10240
-DİSK_SEKTOR = 12288                       # 6 MB
+SEAFS_SEKTOR = 8192                       # 4 MB: çəkirdək 2 MB-a qədər böyüyə bilər
+PAKET_SEKTOR = 16384                      # 8 MB
+DİSK_SEKTOR = 24576                       # 12 MB
 
 funksiya böl_yuxarı(a, b) => aşağı_yuvarla((a + b - 1) / b)
 
