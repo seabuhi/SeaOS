@@ -8,8 +8,13 @@ param(
     [string]$Yaz = "",        # VM-e yazilacaq emrler, "|" ile ayrilir (her birinden sonra Enter)
     [string]$Sekil = "",      # ekran seklinin yolu
     [switch]$Qalsin,          # VM isleyib qalsin
-    [switch]$Pencere          # pencere ile ac (headless deyil)
+    [switch]$Pencere,         # pencere ile ac (headless deyil)
+    [string]$Fayl = ""        # emrler fayli (UTF-8), her setir bir emr
 )
+# -Fayl xususi duymeleri: <<enter>> <<tab>> <<bs>> <<up>> <<down>> <<left>> <<right>>
+#   <<home>> <<end>> <<del>> <<pgup>> <<pgdn>> <<esc>> <<c-s>> (Ctrl+herf) <<cs>> (Ctrl+Bosluq)
+#   <<noenter>> (sonda Enter basilmasin) <<gozle>> (1 saniye) <<sekil:ad>> (ara ekran sekli)
+#   Azerbaycan herfleri avtomatik AZ duzenine kecib yazilir.
 
 $ErrorActionPreference = "Continue"
 $vb = "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe"
@@ -30,12 +35,55 @@ $kod = @{
     '-'=0x0C;'='=0x0D;'['=0x1A;']'=0x1B;';'=0x27;"'"=0x28;'\'=0x2B
     ','=0x33;'.'=0x34;'/'=0x35;' '=0x39
 }
-$shiftli = @{ '_'=0x0C;'+'=0x0D;':'=0x27;'"'=0x28;'<'=0x33;'>'=0x34;'?'=0x35;'!'=0x02;'*'=0x09;'('=0x0A;')'=0x0B }
+$shiftli = @{ '_'=0x0C;'+'=0x0D;':'=0x27;'"'=0x28;'<'=0x33;'>'=0x34;'?'=0x35;'!'=0x02;'*'=0x09;'('=0x0A;')'=0x0B
+    '@'=0x03;'#'=0x04;'$'=0x05;'%'=0x06;'^'=0x07;'&'=0x08;'{'=0x1A;'}'=0x1B;'|'=0x2B;'~'=0x29 }
+# AZ duzeninde herfler -> (skan kodu, shift)
+$az = New-Object System.Collections.Hashtable ([StringComparer]::Ordinal)
+$az[[string][char]0x259] = @(0x28, $false); $az[[string][char]0x18F] = @(0x28, $true)
+$az[[string][char]0x131] = @(0x27, $false)
+$az[[string][char]0xF6]  = @(0x1A, $false); $az[[string][char]0xD6]  = @(0x1A, $true)
+$az[[string][char]0xFC]  = @(0x11, $false); $az[[string][char]0xDC]  = @(0x11, $true)
+$az[[string][char]0x15F] = @(0x34, $false); $az[[string][char]0x15E] = @(0x34, $true)
+$az[[string][char]0xE7]  = @(0x33, $false); $az[[string][char]0xC7]  = @(0x33, $true)
+$az[[string][char]0x11F] = @(0x1B, $false); $az[[string][char]0x11E] = @(0x1B, $true)
+$az[[string][char]0x130] = @(0x17, $true)
+# AZ duzeninde menasi deyisen ASCII duymeleri
+$azToxunur = "w;',./[]WI:`"<>?{}"
+$script:duzenAz = $false
+$xususi = @{
+    'enter'=@('1c','9c'); 'tab'=@('0f','8f'); 'bs'=@('0e','8e'); 'esc'=@('01','81')
+    'up'=@('e0','48','e0','c8'); 'down'=@('e0','50','e0','d0'); 'left'=@('e0','4b','e0','cb'); 'right'=@('e0','4d','e0','cd')
+    'home'=@('e0','47','e0','c7'); 'end'=@('e0','4f','e0','cf'); 'del'=@('e0','53','e0','d3')
+    'pgup'=@('e0','49','e0','c9'); 'pgdn'=@('e0','51','e0','d1')
+}
+function Duzen-Deyis { $script:duzenAz = -not $script:duzenAz; return @('1d','39','b9','9d') }
 
 function Get-Skan([string]$metn) {
     $s = @()
-    foreach ($c in $metn.ToCharArray()) {
-        $ch = [string]$c
+    $i = 0
+    while ($i -lt $metn.Length) {
+        if ($metn.Substring($i).StartsWith("<<")) {
+            $son = $metn.IndexOf(">>", $i)
+            $t = $metn.Substring($i + 2, $son - $i - 2)
+            $i = $son + 2
+            if ($xususi.ContainsKey($t)) { $s += $xususi[$t] }
+            elseif ($t -eq 'cs') { $s += Duzen-Deyis }
+            elseif ($t.StartsWith('c-')) {
+                $k = $kod[$t.Substring(2, 1)]
+                $s += '1d'; $s += ("{0:x2}" -f $k); $s += ("{0:x2}" -f ($k + 0x80)); $s += '9d'
+            }
+            continue
+        }
+        $ch = [string]$metn[$i]
+        $i++
+        if ($az.ContainsKey($ch)) {
+            if (-not $script:duzenAz) { $s += Duzen-Deyis }
+            $k = $az[$ch][0]
+            if ($az[$ch][1]) { $s += "2a"; $s += ("{0:x2}" -f $k); $s += ("{0:x2}" -f ($k + 0x80)); $s += "aa" }
+            else { $s += ("{0:x2}" -f $k); $s += ("{0:x2}" -f ($k + 0x80)) }
+            continue
+        }
+        if ($script:duzenAz -and $azToxunur.Contains($ch)) { $s += Duzen-Deyis }
         $kicik = $ch.ToLower()
         if ($kod.ContainsKey($kicik)) {
             $k = $kod[$kicik]
@@ -66,7 +114,7 @@ if (Test-Path $vdi) {
 
 # --- VM yarat ---
 & $vb createvm --name $ad --ostype Other_64 --register | Out-Null
-& $vb modifyvm $ad --memory 512 --vram 16 --firmware bios --graphicscontroller vboxvga `
+& $vb modifyvm $ad --memory 1024 --vram 128 --firmware bios --graphicscontroller vboxvga `
     --audio-driver none --nic1 none --boot1 disk --boot2 none --boot3 none --boot4 none | Out-Null
 & $vb storagectl $ad --name "IDE" --add ide | Out-Null
 & $vb storageattach $ad --storagectl "IDE" --port 0 --device 0 --type hdd --medium $vdi | Out-Null
@@ -79,11 +127,27 @@ Start-Sleep -Seconds $Saniye
 # --- emrleri yaz ---
 $emrler = @()
 if ($Yaz -ne "") { $emrler = $Yaz -split "\|" }
+if ($Fayl -ne "") { $emrler = Get-Content -Encoding UTF8 $Fayl | Where-Object { $_ -ne "" -and -not $_.StartsWith("//") } }
 foreach ($e in $emrler) {
+    $enter = $true
+    if ($e.Contains("<<noenter>>")) { $enter = $false; $e = $e.Replace("<<noenter>>", "") }
+    if ($e.StartsWith("<<sekil:")) {
+        $sad = $e.Substring(8, $e.Length - 10)
+        & $vb controlvm $ad screenshotpng (Join-Path $kok "$sad.png") | Out-Null
+        Write-Output "Ara sekil: $sad.png"
+        continue
+    }
+    if ($e -eq "<<gozle>>") { Start-Sleep -Seconds 1; continue }
     $s = Get-Skan $e
-    if ($s.Count -gt 0) { $null = & $vb controlvm $ad keyboardputscancode @s }
+    # VBoxManage bir defede cox kod qebul etmir - hisselerle gonderilir
+    for ($j = 0; $j -lt $s.Count; $j += 24) {
+        $son = [Math]::Min($j + 24, $s.Count) - 1
+        $hisse = $s[$j..$son]
+        $null = & $vb controlvm $ad keyboardputscancode @hisse
+        Start-Sleep -Milliseconds 60
+    }
     Start-Sleep -Milliseconds 200
-    $null = & $vb controlvm $ad keyboardputscancode 1c 9c
+    if ($enter) { $null = & $vb controlvm $ad keyboardputscancode 1c 9c }
     Start-Sleep -Milliseconds $Gozle
 }
 

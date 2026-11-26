@@ -11,6 +11,7 @@
 
 SİÇAN_EN = 12
 SİÇAN_HÜND = 17
+SİÇAN_ÖLÇÜ = 2                   # yüksək ayırdetmədə kursor iki dəfə böyükdür
 SİÇAN_SAXLA = 0x430000           # kursorun altındakı piksellər
 
 sıçan_var = yalan
@@ -100,11 +101,13 @@ bitdi
 funksiya sıçan_çək()
     əgər sıçan_kilid onda qaytar boş
     əgər deyil sıçan_var və_ya sıçan_görünür onda qaytar boş
-    dövr r = 0-dan SİÇAN_HÜND - 1-ə qədər
+    dəyişən en = SİÇAN_EN * SİÇAN_ÖLÇÜ
+    dəyişən hünd = SİÇAN_HÜND * SİÇAN_ÖLÇÜ
+    dövr r = 0-dan hünd - 1-ə qədər
         dəyişən y = sıçan_y + r
-        dövr c = 0-dan SİÇAN_EN - 1-ə qədər
+        dövr c = 0-dan en - 1-ə qədər
             dəyişən x = sıçan_x + c
-            dəyişən yer = SİÇAN_SAXLA + (r * SİÇAN_EN + c) * 4
+            dəyişən yer = SİÇAN_SAXLA + (r * en + c) * 4
             əgər x < qr_en və y < qr_hünd onda
                 __yaz32(yer, __oxu32(qr_fb + y * qr_sətir + x * 4))
             yoxsa
@@ -115,8 +118,16 @@ funksiya sıçan_çək()
     dövr r = 0-dan SİÇAN_HÜND - 1-ə qədər
         dəyişən b = mətn_baytları(sıçan_naxış[r])
         dövr c = 0-dan uzunluq(b) - 1-ə qədər
-            əgər b[c] == 88 onda qr_piksel(sıçan_x + c, sıçan_y + r, 0x101418)
-            əgər b[c] == 35 onda qr_piksel(sıçan_x + c, sıçan_y + r, 0xFFFFFF)
+            dəyişən rəng = -1
+            əgər b[c] == 88 onda rəng = 0x0B0F16
+            əgər b[c] == 35 onda rəng = 0xFFFFFF
+            əgər rəng >= 0 onda
+                dövr sy = 0-dan SİÇAN_ÖLÇÜ - 1-ə qədər
+                    dövr sx = 0-dan SİÇAN_ÖLÇÜ - 1-ə qədər
+                        qr_piksel(sıçan_x + c * SİÇAN_ÖLÇÜ + sx, sıçan_y + r * SİÇAN_ÖLÇÜ + sy, rəng)
+                    bitdi
+                bitdi
+            bitdi
         bitdi
     bitdi
     sıçan_görünür = doğru
@@ -125,12 +136,14 @@ bitdi
 funksiya sıçan_sil()
     əgər sıçan_kilid onda qaytar boş
     əgər deyil sıçan_var və_ya deyil sıçan_görünür onda qaytar boş
-    dövr r = 0-dan SİÇAN_HÜND - 1-ə qədər
+    dəyişən en2 = SİÇAN_EN * SİÇAN_ÖLÇÜ
+    dəyişən hünd2 = SİÇAN_HÜND * SİÇAN_ÖLÇÜ
+    dövr r = 0-dan hünd2 - 1-ə qədər
         dəyişən y = sıçan_y + r
-        dövr c = 0-dan SİÇAN_EN - 1-ə qədər
+        dövr c = 0-dan en2 - 1-ə qədər
             dəyişən x = sıçan_x + c
             əgər x < qr_en və y < qr_hünd onda
-                __yaz32(qr_fb + y * qr_sətir + x * 4, __oxu32(SİÇAN_SAXLA + (r * SİÇAN_EN + c) * 4))
+                __yaz32(qr_fb + y * qr_sətir + x * 4, __oxu32(SİÇAN_SAXLA + (r * en2 + c) * 4))
             bitdi
         bitdi
     bitdi

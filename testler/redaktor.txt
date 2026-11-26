@@ -1,0 +1,29 @@
+// Redaktor, fayl meneceri və AZ klaviatura sınağı
+// İşlət: powershell -ExecutionPolicy Bypass -File seaos/isle.ps1 -Fayl seaos/testler/redaktor.txt -Gozle 1200
+format
+qeyd salam.sea
+<<gozle>>
+# SeaOS-un öz redaktorunda yazılıb
+dəyişən ad = "SeaOS"
+dövr i = 1-dən 3-ə qədər
+    çap et "Salam, ${ad}! Addım ${i}"
+<<bs>><<bs>><<bs>><<bs>>bitdi<<noenter>>
+<<sekil:red1>>
+<<c-s>><<noenter>>
+<<sekil:red2>>
+<<c-r>><<noenter>>
+<<gozle>>
+<<gozle>>
+<<gozle>>
+<<sekil:red3>>
+qovluq_yarat sənədlər
+yaz sənədlər/plan.txt Bu gün: redaktor və fayl meneceri
+fayllar
+<<gozle>>
+<<down>><<noenter>>
+<<sekil:fm1>>
+<<enter>><<noenter>>
+<<gozle>>
+<<enter>><<noenter>>
+<<gozle>>
+<<sekil:fm2>>

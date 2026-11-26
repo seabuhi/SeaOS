@@ -919,12 +919,12 @@ funksiya şrift_qur()
 .####.
 #....#
 #....#
+.....#
 ######
-#.....
 #....#
 #....#
 .####.
-""")                                  # Ə
+""")                                  # Ə (fırladılmış E)
     h(601, 5, """
 .####.
 #....#
@@ -1099,5 +1099,123 @@ funksiya şrift_qur()
     h(8212, 8, """
 ######
 """)                                  # —
+    h(8230, 9, """
+......
+#.#.#.
+""")                                  # …
+    h(183, 6, """
+..##..
+..##..
+""")                                  # ·
+    h(8592, 5, """
+......
+...#..
+..#...
+######
+..#...
+...#..
+""")                                  # ←
+    h(8593, 3, """
+..#...
+.###..
+#.#.#.
+..#...
+..#...
+..#...
+..#...
+""")                                  # ↑
+    h(8595, 3, """
+..#...
+..#...
+..#...
+..#...
+#.#.#.
+.###..
+..#...
+""")                                  # ↓
     qaytar şrift_say
+bitdi
+
+# ===============================================================
+#  Hamarlanmış (anti-aliased) şrift atlası
+#
+#  8x14 bitmap hərf EPX ("scale2x") ilə iki dəfə böyüdülür (32x56),
+#  sonra 2x2 bloklar ortalanıb 16x28 boz-səviyyə (alfa) xanalarına
+#  çevrilir. Kənarlar yumşalır — mətn köhnə piksel şriftinə yox,
+#  müasir hamar şriftə oxşayır.
+# ===============================================================
+AA_EN = 16
+AA_HÜND = 28
+AA_BAZA = 0x460000               # atlas: hər hərf 16 × 28 bayt (alfa)
+AA_İŞ1 = 0x480000                # köməkçi: 16x28 bayt
+AA_İŞ2 = 0x481000                # köməkçi: 32x56 bayt
+aa_hazır = yalan
+
+funksiya aa_yeri(kod)
+    dəyişən k = kod
+    əgər k < 0 və_ya k >= ŞRİFT_MAKS_KOD onda k = 63
+    dəyişən i = şrift_indeks[k]
+    əgər i == 0 onda i = şrift_indeks[63]
+    əgər i == 0 onda qaytar AA_BAZA
+    qaytar AA_BAZA + (i - 1) * AA_EN * AA_HÜND
+bitdi
+
+# EPX: w × h ölçülü 0/1 şəbəkəni iki dəfə böyüdür
+funksiya aa_epx(mənbə, hədəf, w, h)
+    dövr y = 0-dan h - 1-ə qədər
+        dövr x = 0-dan w - 1-ə qədər
+            dəyişən p = __oxu8(mənbə + y * w + x)
+            dəyişən a = p
+            dəyişən b = p
+            dəyişən c = p
+            dəyişən d = p
+            əgər y > 0 onda a = __oxu8(mənbə + (y - 1) * w + x)
+            əgər x < w - 1 onda b = __oxu8(mənbə + y * w + x + 1)
+            əgər x > 0 onda c = __oxu8(mənbə + y * w + x - 1)
+            əgər y < h - 1 onda d = __oxu8(mənbə + (y + 1) * w + x)
+            dəyişən e0 = p
+            dəyişən e1 = p
+            dəyişən e2 = p
+            dəyişən e3 = p
+            əgər c == a və c != d və a != b onda e0 = a
+            əgər a == b və a != c və b != d onda e1 = b
+            əgər d == c və d != b və c != a onda e2 = c
+            əgər b == d və b != a və d != c onda e3 = d
+            dəyişən yer = hədəf + (y * 2) * (w * 2) + x * 2
+            __yaz8(yer, e0)
+            __yaz8(yer + 1, e1)
+            __yaz8(yer + w * 2, e2)
+            __yaz8(yer + w * 2 + 1, e3)
+        bitdi
+    bitdi
+bitdi
+
+funksiya aa_qur()
+    əgər aa_hazır onda qaytar boş
+    dövr g = 0-dan şrift_say - 1-ə qədər
+        dəyişən bit_yeri = ŞRİFT_BAZA + g * ŞRİFT_HÜND
+        # 1) bitmapdan 8x14 bayt şəbəkə
+        dövr r = 0-dan ŞRİFT_HÜND - 1-ə qədər
+            dəyişən bit = __oxu8(bit_yeri + r)
+            dövr c = 0-dan ŞRİFT_EN - 1-ə qədər
+                dəyişən v = 0
+                əgər (bit & (128 >> c)) != 0 onda v = 1
+                __yaz8(AA_İŞ1 + r * ŞRİFT_EN + c, v)
+            bitdi
+        bitdi
+        # 2) iki dəfə EPX: 8x14 → 16x28 → 32x56
+        aa_epx(AA_İŞ1, AA_İŞ2, ŞRİFT_EN, ŞRİFT_HÜND)
+        aa_epx(AA_İŞ2, AA_İŞ1 + 0x2000, AA_EN, AA_HÜND)
+        # 3) 32x56 → 16x28, hər 2x2 blokun ortası alfa olur
+        dəyişən böyük = AA_İŞ1 + 0x2000
+        dəyişən hədəf = AA_BAZA + g * AA_EN * AA_HÜND
+        dövr y = 0-dan AA_HÜND - 1-ə qədər
+            dövr x = 0-dan AA_EN - 1-ə qədər
+                dəyişən s = __oxu8(böyük + (y * 2) * 32 + x * 2) + __oxu8(böyük + (y * 2) * 32 + x * 2 + 1)
+                s += __oxu8(böyük + (y * 2 + 1) * 32 + x * 2) + __oxu8(böyük + (y * 2 + 1) * 32 + x * 2 + 1)
+                __yaz8(hədəf + y * AA_EN + x, s * 63)
+            bitdi
+        bitdi
+    bitdi
+    aa_hazır = doğru
 bitdi

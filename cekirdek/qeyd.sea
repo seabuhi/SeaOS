@@ -1,0 +1,778 @@
+# ===============================================================
+#  SeaOS tətbiqləri: Qeyd (mətn redaktoru) və Fayllar (fayl meneceri)
+#
+#  Klaviatura fokusdakı pəncərəyə gedir: redaktor açıqdırsa və
+#  fokusdadırsa, yazılan hər şey ona çatır; qabıq isə öz növbəsini
+#  gözləyir. Siçanla kliklər də pəncərənin içinə ötürülür.
+#
+#  Redaktorun mətni xam yaddaşda saxlanılır — hər pəncərəyə 256 KB,
+#  hər hərf 32 bitlik kod nöqtəsi (Unicode). Beləliklə daxil etmə və
+#  silmə sadə yaddaş sürüşdürməsidir, Azərbaycan hərfləri isə adi
+#  hərflər kimi işləyir. Saxlayanda mətn UTF-8-ə çevrilib SeaFS-ə yazılır.
+#
+#  Pəncərənin əlavə sahələri (ƏLAVƏ_BAZA, hər pəncərə 64 bayt):
+#    redaktor: 2 üst sətir, 3 uzunluq, 4 kursor, 5 sol sütun,
+#              6 dəyişib, 7 inode
+#    fayllar:  0 qovluq, 1 seçimili, 2 sürüşmə, 3 son klik tiki, 4 son klik sətri
+# ===============================================================
+
+ƏLAVƏ_BAZA = 0x451000
+RED_BAZA = 0x600000
+RED_ADDIM = 0x40000
+RED_MAKS = 36000
+RƏNG_TMP = 0x5F0000
+
+# rənglər (Sea sintaksisi üçün)
+R_GUTTER = 0x0A0F1A
+R_CARİ = 0x141D2E
+R_AÇAR = 0xC792EA
+R_FUNK = 0x82AAFF
+R_SƏTİR_R = 0xC3E88D
+R_ƏDƏD = 0xF78C6C
+R_ŞƏRH = 0x5C6A82
+R_OP = 0x89DDFF
+R_STATUS = 0x0B111C
+
+RED_SOL = 92                     # mətnin pəncərənin solundan aralığı
+RED_GUTTER = 72
+RED_STATUS_HÜND = 38
+
+AÇAR_SÖZLƏR = ["funksiya", "bitdi", "əgər", "onda", "yoxsa", "dövr", "qaytar", "dəyişən", "nə", "qədər", "ki", "çap", "et", "doğru", "yalan", "boş", "və", "və_ya", "deyil", "sinif", "hər", "içində", "yüklə", "cəhd", "tut", "dayan", "davam", "addım", "sabit", "yeni", "bu", "atla", "egər", "eger", "funksiya", "qaytar"]
+
+red_xəbər = ""
+red_xəbər_pən = -1
+
+funksiya eq(i, s) => __oxu64(ƏLAVƏ_BAZA + i * 64 + s * 8)
+
+funksiya eqoy(i, s, v)
+    __yaz64(ƏLAVƏ_BAZA + i * 64 + s * 8, v)
+bitdi
+
+funksiya eləvə_sıfırla(i)
+    dövr s = 0-dan 7-yə qədər
+        eqoy(i, s, 0)
+    bitdi
+bitdi
+
+funksiya rb(i) => RED_BAZA + i * RED_ADDIM
+funksiya rk(i, k) => __oxu32(RED_BAZA + i * RED_ADDIM + k * 4)
+
+funksiya rqoy(i, k, v)
+    __yaz32(RED_BAZA + i * RED_ADDIM + k * 4, v)
+bitdi
+
+funksiya rlen(i) => eq(i, 3)
+funksiya rkur(i) => eq(i, 4)
+
+funksiya mətnin_hərfləri(m)
+    dəyişən b = mətn_baytları(m)
+    dəyişən say = 0
+    dövr i = 0-dan uzunluq(b) - 1-ə qədər
+        əgər (b[i] & 0xC0) != 0x80 onda say += 1
+    bitdi
+    qaytar say
+bitdi
+
+# Yolun son hissəsi (fayl adı)
+funksiya yol_adı(yol)
+    dəyişən h = yol.böl("/")
+    dəyişən son = ""
+    hər p içində h
+        əgər p != "" onda son = p
+    bitdi
+    qaytar son
+bitdi
+
+funksiya red_sea_mi(ad) => ad.bitir(".sea")
+
+# ===============================================================
+#  Klaviaturanın yönləndirilməsi
+# ===============================================================
+funksiya klaviş_ötür(c)
+    əgər deyil qr_var onda qaytar yalan
+    əgər fokus < 0 və_ya fokus >= pən_say onda qaytar yalan
+    əgər deyil pəncərə_görünür(fokus) onda qaytar yalan
+    dəyişən n = pnöv(fokus)
+    əgər n == 4 onda
+        red_klaviş(fokus, c)
+        qaytar doğru
+    bitdi
+    əgər n == 3 onda
+        fm_klaviş(fokus, c)
+        qaytar doğru
+    bitdi
+    qaytar yalan
+bitdi
+
+# Pəncərənin içinə klik (başlıqdan aşağı)
+funksiya pəncərə_içi_klik(n, x, y)
+    əgər pnöv(n) == 4 onda red_klik(n, x, y)
+    əgər pnöv(n) == 3 onda fm_klik(n, x, y)
+bitdi
+
+# Yalnız bir pəncərənin məzmununu yenidən çəkir (fokusdakı pəncərə həmişə üstdədir)
+funksiya məzmun_yenilə(i)
+    əgər menyu_açıq və_ya py(i) + ph(i) > dok_y() - 14 və_ya üstü_örtülüdür(i) onda
+        menyu_açıq = yalan
+        ekran_yenilə()
+        qaytar boş
+    bitdi
+    sıçan_sil()
+    sıçan_kilid = doğru
+    məzmun_çək(i)
+    sıçan_kilid = yalan
+    sıçan_çək()
+bitdi
+
+# ===============================================================
+#  Qeyd — mətn redaktoru
+# ===============================================================
+funksiya red_sətir_başı(i, k)
+    dəyişən j = k
+    nə qədər ki j > 0 və rk(i, j - 1) != 10
+        j -= 1
+    bitdi
+    qaytar j
+bitdi
+
+funksiya red_sətir_sonu(i, k)
+    dəyişən j = k
+    dəyişən n = rlen(i)
+    nə qədər ki j < n və rk(i, j) != 10
+        j += 1
+    bitdi
+    qaytar j
+bitdi
+
+# Kursorun sətri (0-dan)
+funksiya red_kursor_sətri(i)
+    dəyişən s = 0
+    dəyişən k = rkur(i)
+    dövr j = 0-dan k - 1-ə qədər
+        əgər rk(i, j) == 10 onda s += 1
+    bitdi
+    qaytar s
+bitdi
+
+# n-ci sətrin başlanğıcı (yoxdursa -1)
+funksiya red_sətir_yeri(i, n)
+    əgər n == 0 onda qaytar 0
+    dəyişən s = 0
+    dəyişən len = rlen(i)
+    dövr j = 0-dan len - 1-ə qədər
+        əgər rk(i, j) == 10 onda
+            s += 1
+            əgər s == n onda qaytar j + 1
+        bitdi
+    bitdi
+    qaytar -1
+bitdi
+
+funksiya red_daxil_et(i, kod)
+    dəyişən n = rlen(i)
+    əgər n >= RED_MAKS onda
+        red_xəbər = "Fayl çox böyükdür"
+        red_xəbər_pən = i
+        qaytar yalan
+    bitdi
+    dəyişən k = rkur(i)
+    dövr j = n-dən k + 1-ə qədər addım -1
+        rqoy(i, j, rk(i, j - 1))
+    bitdi
+    rqoy(i, k, kod)
+    eqoy(i, 3, n + 1)
+    eqoy(i, 4, k + 1)
+    eqoy(i, 6, 1)
+    qaytar doğru
+bitdi
+
+# k mövqeyindəki hərfi silir
+funksiya red_sil_yer(i, k)
+    dəyişən n = rlen(i)
+    əgər k < 0 və_ya k >= n onda qaytar boş
+    dövr j = k-dan n - 2-yə qədər
+        rqoy(i, j, rk(i, j + 1))
+    bitdi
+    eqoy(i, 3, n - 1)
+    eqoy(i, 6, 1)
+bitdi
+
+funksiya red_yuxarı(i, say)
+    dəyişən k = rkur(i)
+    dövr t = 1-dən say-a qədər
+        dəyişən baş = red_sətir_başı(i, k)
+        əgər baş == 0 onda
+            k = 0
+            dayan
+        bitdi
+        dəyişən sütun = k - baş
+        dəyişən əvvəl = red_sətir_başı(i, baş - 1)
+        k = əvvəl + sütun
+        əgər k > baş - 1 onda k = baş - 1
+    bitdi
+    eqoy(i, 4, k)
+bitdi
+
+funksiya red_aşağı(i, say)
+    dəyişən k = rkur(i)
+    dövr t = 1-dən say-a qədər
+        dəyişən baş = red_sətir_başı(i, k)
+        dəyişən son = red_sətir_sonu(i, k)
+        əgər son >= rlen(i) onda
+            k = son
+            dayan
+        bitdi
+        dəyişən sütun = k - baş
+        dəyişən növbəti_son = red_sətir_sonu(i, son + 1)
+        k = son + 1 + sütun
+        əgər k > növbəti_son onda k = növbəti_son
+    bitdi
+    eqoy(i, 4, k)
+bitdi
+
+# Mətni UTF-8 baytlarından kod nöqtələrinə çevirib buferə yazır
+funksiya red_yüklə(i, nd)
+    dəyişən n = sf_fayl_oxu_bufer(nd)
+    dəyişən say = 0
+    dəyişən p = 0
+    nə qədər ki p < n və say < RED_MAKS
+        dəyişən c = __oxu8(BUF_FAYL + p)
+        dəyişən kod = c
+        əgər c < 128 onda
+            p += 1
+        yoxsa əgər c >= 0xC0 və c < 0xE0 və p + 1 < n onda
+            kod = ((c & 0x1F) << 6) | (__oxu8(BUF_FAYL + p + 1) & 0x3F)
+            p += 2
+        yoxsa əgər c >= 0xE0 və c < 0xF0 və p + 2 < n onda
+            kod = ((c & 0x0F) << 12) | ((__oxu8(BUF_FAYL + p + 1) & 0x3F) << 6) | (__oxu8(BUF_FAYL + p + 2) & 0x3F)
+            p += 3
+        yoxsa
+            kod = 63
+            p += 1
+        bitdi
+        əgər kod != 13 onda
+            rqoy(i, say, kod)
+            say += 1
+        bitdi
+    bitdi
+    eqoy(i, 3, say)
+bitdi
+
+# Mətni UTF-8 ilə BUF_FAYL-a yazır, bayt sayını qaytarır (-1: sığmır)
+funksiya red_kodla(i)
+    dəyişən n = rlen(i)
+    dəyişən p = 0
+    dövr k = 0-dan n - 1-ə qədər
+        əgər p + 4 > SF_MAKS_ÖLÇÜ onda qaytar -1
+        dəyişən c = rk(i, k)
+        əgər c < 128 onda
+            __yaz8(BUF_FAYL + p, c)
+            p += 1
+        yoxsa əgər c < 2048 onda
+            __yaz8(BUF_FAYL + p, 192 | (c >> 6))
+            __yaz8(BUF_FAYL + p + 1, 128 | (c & 63))
+            p += 2
+        yoxsa
+            __yaz8(BUF_FAYL + p, 224 | ((c >> 12) & 15))
+            __yaz8(BUF_FAYL + p + 1, 128 | ((c >> 6) & 63))
+            __yaz8(BUF_FAYL + p + 2, 128 | (c & 63))
+            p += 3
+        bitdi
+    bitdi
+    # son blokun qalanı sıfırlansın
+    dəyişən son = __böl(p + 511, 512) * 512
+    dövr k = p-dan son - 1-ə qədər
+        __yaz8(BUF_FAYL + k, 0)
+    bitdi
+    qaytar p
+bitdi
+
+funksiya red_saxla(i)
+    dəyişən inode = eq(i, 7)
+    əgər deyil fs_var və_ya inode <= 0 onda
+        red_xəbər = "Saxlamaq olmur: disk formatlanmayıb"
+        red_xəbər_pən = i
+        qaytar yalan
+    bitdi
+    dəyişən n = red_kodla(i)
+    əgər n < 0 onda
+        red_xəbər = "Fayl SeaFS üçün çox böyükdür"
+        red_xəbər_pən = i
+        qaytar yalan
+    bitdi
+    dəyişən nd = sf_inode_oxu(inode)
+    əgər sf_fayl_yaz_bufer(nd, n) < 0 onda
+        red_xəbər = "Diskə yazmaq alınmadı"
+        red_xəbər_pən = i
+        qaytar yalan
+    bitdi
+    eqoy(i, 6, 0)
+    red_xəbər = "Saxlanıldı: ${n} bayt"
+    red_xəbər_pən = i
+    qaytar doğru
+bitdi
+
+# Faylı redaktorda açır (yoxdursa yaradır). Pəncərənin nömrəsini qaytarır.
+funksiya red_aç(yol)
+    dəyişən inode = 0
+    dəyişən tam = yol
+    əgər fs_var onda
+        inode = sf_tap(yol, cari_qovluq)
+        əgər inode == 0 onda
+            inode = sf_yarat(yol, cari_qovluq, 1)
+            əgər inode < 0 onda inode = 0
+        bitdi
+        əgər inode > 0 onda
+            əgər sf_inode_oxu(inode)[İ_NÖV] != 1 onda qaytar -2
+        bitdi
+        əgər deyil yol.başlayır("/") onda
+            dəyişən q = sf_yol_mətni(cari_qovluq)
+            əgər q == "/" onda tam = "/" + yol yoxsa tam = q + "/" + yol
+        bitdi
+    bitdi
+    # artıq açıqdırsa, onu qabağa gətir
+    dövr j = 0-dan pən_say - 1-ə qədər
+        əgər pcanlı(j) == 1 və pnöv(j) == 4 və p_mətn[j] == tam onda
+            pəncərə_göstər_i(j)
+            ekran_yenilə()
+            qaytar j
+        bitdi
+    bitdi
+    dəyişən say = pən_say
+    dəyişən en = __böl(qr_en * 56, 100)
+    dəyişən hünd = __böl(qr_hünd * 62, 100)
+    dəyişən x = __böl(qr_en - en, 2) + 40 + (say & 3) * 30
+    dəyişən y = 90 + (say & 3) * 30
+    dəyişən i = pəncərə_yarat(4, yol_adı(tam) + " — Qeyd", x, y, en, hünd, tam)
+    əgər i < 0 onda qaytar -1
+    eləvə_sıfırla(i)
+    eqoy(i, 7, inode)
+    əgər inode > 0 onda red_yüklə(i, sf_inode_oxu(inode))
+    ekran_yenilə()
+    qaytar i
+bitdi
+
+funksiya red_klaviş(i, c)
+    əgər c == 19 onda
+        red_saxla(i)
+    yoxsa əgər c == 18 onda
+        # Ctrl+R: saxla və qabıqda işlət
+        əgər red_saxla(i) onda
+            əgər red_sea_mi(p_mətn[i]) onda
+                pəncərə_göstər_i(0)
+                ekran_yenilə()
+                giriş_əlavə("işlət " + p_mətn[i] + "\n")
+                qaytar boş
+            yoxsa
+                red_xəbər = "Yalnız .sea faylları işlədilir"
+                red_xəbər_pən = i
+            bitdi
+        bitdi
+    yoxsa əgər c == 23 və_ya c == 17 onda
+        # Ctrl+W / Ctrl+Q: bağla
+        pəncərə_bağla(i)
+        ekran_yenilə()
+        qaytar boş
+    yoxsa əgər c == 10 onda
+        # yeni sətir + əvvəlki sətrin girintisi
+        dəyişən baş = red_sətir_başı(i, rkur(i))
+        dəyişən girinti = 0
+        nə qədər ki baş + girinti < rkur(i) və rk(i, baş + girinti) == 32
+            girinti += 1
+        bitdi
+        red_daxil_et(i, 10)
+        dövr t = 1-dən girinti-yə qədər
+            red_daxil_et(i, 32)
+        bitdi
+    yoxsa əgər c == 9 onda
+        dövr t = 1-dən 4-ə qədər
+            red_daxil_et(i, 32)
+        bitdi
+    yoxsa əgər c == 8 onda
+        əgər rkur(i) > 0 onda
+            eqoy(i, 4, rkur(i) - 1)
+            red_sil_yer(i, rkur(i))
+        bitdi
+    yoxsa əgər c == K_SİL onda
+        red_sil_yer(i, rkur(i))
+    yoxsa əgər c == K_SOL onda
+        əgər rkur(i) > 0 onda eqoy(i, 4, rkur(i) - 1)
+    yoxsa əgər c == K_SAĞ onda
+        əgər rkur(i) < rlen(i) onda eqoy(i, 4, rkur(i) + 1)
+    yoxsa əgər c == K_YUXARI onda
+        red_yuxarı(i, 1)
+    yoxsa əgər c == K_AŞAĞI onda
+        red_aşağı(i, 1)
+    yoxsa əgər c == K_SƏH_YUX onda
+        red_yuxarı(i, red_sətir_sayı_ekran(i) - 1)
+    yoxsa əgər c == K_SƏH_AŞ onda
+        red_aşağı(i, red_sətir_sayı_ekran(i) - 1)
+    yoxsa əgər c == K_EV onda
+        dəyişən b = red_sətir_başı(i, rkur(i))
+        # ağıllı Home: əvvəlcə girintinin sonuna
+        dəyişən g = b
+        nə qədər ki g < rlen(i) və rk(i, g) == 32
+            g += 1
+        bitdi
+        əgər rkur(i) == g onda eqoy(i, 4, b) yoxsa eqoy(i, 4, g)
+    yoxsa əgər c == K_SON onda
+        eqoy(i, 4, red_sətir_sonu(i, rkur(i)))
+    yoxsa əgər c >= 32 və c < 0x1000 onda
+        red_daxil_et(i, c)
+    yoxsa
+        qaytar boş
+    bitdi
+    məzmun_yenilə(i)
+bitdi
+
+# --------------- redaktorun çəkilişi ---------------
+funksiya red_mətn_x(i) => px(i) + RED_SOL
+funksiya red_mətn_y(i) => py(i) + BAŞLIQ_HÜND + 10
+funksiya red_sətir_sayı_ekran(i) => __böl(ph(i) - BAŞLIQ_HÜND - 10 - RED_STATUS_HÜND - 12, AA_HÜND)
+funksiya red_sütun_sayı_ekran(i) => __böl(pen(i) - RED_SOL - 18, AA_EN)
+
+funksiya söz_hərfi(c) => (c >= 97 və c <= 122) və_ya (c >= 65 və c <= 90) və_ya (c >= 48 və c <= 57) və_ya c == 95 və_ya c >= 128
+
+# Bir sətrin hərflərinin rənglərini RƏNG_TMP-yə yazır (Sea sintaksisi)
+funksiya red_rənglə(i, baş, son, sea)
+    dəyişən k = baş
+    nə qədər ki k < son
+        dəyişən c = rk(i, k)
+        əgər deyil sea onda
+            __yaz32(RƏNG_TMP + (k - baş) * 4, R_MƏTN)
+            k += 1
+        yoxsa əgər c == 35 onda
+            nə qədər ki k < son
+                __yaz32(RƏNG_TMP + (k - baş) * 4, R_ŞƏRH)
+                k += 1
+            bitdi
+        yoxsa əgər c == 34 onda
+            __yaz32(RƏNG_TMP + (k - baş) * 4, R_SƏTİR_R)
+            k += 1
+            nə qədər ki k < son və rk(i, k) != 34
+                __yaz32(RƏNG_TMP + (k - baş) * 4, R_SƏTİR_R)
+                k += 1
+            bitdi
+            əgər k < son onda
+                __yaz32(RƏNG_TMP + (k - baş) * 4, R_SƏTİR_R)
+                k += 1
+            bitdi
+        yoxsa əgər c >= 48 və c <= 57 onda
+            nə qədər ki k < son və söz_hərfi(rk(i, k))
+                __yaz32(RƏNG_TMP + (k - baş) * 4, R_ƏDƏD)
+                k += 1
+            bitdi
+        yoxsa əgər söz_hərfi(c) onda
+            dəyişən b = k
+            dəyişən söz = ""
+            nə qədər ki k < son və söz_hərfi(rk(i, k))
+                söz += simvol(rk(i, k))
+                k += 1
+            bitdi
+            dəyişən r = R_MƏTN
+            əgər söz içində AÇAR_SÖZLƏR onda
+                r = R_AÇAR
+            yoxsa əgər k < son və rk(i, k) == 40 onda
+                r = R_FUNK
+            bitdi
+            dövr j = b-dən k - 1-ə qədər
+                __yaz32(RƏNG_TMP + (j - baş) * 4, r)
+            bitdi
+        yoxsa
+            __yaz32(RƏNG_TMP + (k - baş) * 4, R_OP)
+            k += 1
+        bitdi
+    bitdi
+bitdi
+
+funksiya red_çək(i)
+    dəyişən sətirlər = red_sətir_sayı_ekran(i)
+    dəyişən sütunlar = red_sütun_sayı_ekran(i)
+    əgər sətirlər < 1 və_ya sütunlar < 1 onda qaytar boş
+    # kursor görünən sahədə qalsın
+    dəyişən ks = red_kursor_sətri(i)
+    dəyişən kb = red_sətir_başı(i, rkur(i))
+    dəyişən kc = rkur(i) - kb
+    dəyişən üst = eq(i, 2)
+    əgər ks < üst onda üst = ks
+    əgər ks >= üst + sətirlər onda üst = ks - sətirlər + 1
+    eqoy(i, 2, üst)
+    dəyişən sol = eq(i, 5)
+    əgər kc < sol onda sol = kc
+    əgər kc >= sol + sütunlar onda sol = kc - sütunlar + 1
+    eqoy(i, 5, sol)
+
+    dəyişən sea = red_sea_mi(p_mətn[i])
+    dəyişən tx = red_mətn_x(i)
+    dəyişən ty = red_mətn_y(i)
+    dəyişən gx = px(i) + 1
+    dəyişən mətn_en = pen(i) - RED_SOL - 2
+    # sol zolaq (sətir nömrələri)
+    qr_doldur(gx, ty - 10, RED_GUTTER + 8, sətirlər * AA_HÜND + 14, R_GUTTER)
+    dəyişən yer = red_sətir_yeri(i, üst)
+    dəyişən len = rlen(i)
+    dövr r = 0-dan sətirlər - 1-ə qədər
+        dəyişən y = ty + r * AA_HÜND
+        dəyişən nömrə = üst + r
+        dəyişən fon = R_PƏNCƏRƏ
+        əgər nömrə == ks onda fon = R_CARİ
+        qr_doldur(tx - 12, y, mətn_en + 12, AA_HÜND, fon)
+        əgər yer >= 0 onda
+            dəyişən son = red_sətir_sonu(i, yer)
+            dəyişən nm = "${nömrə + 1}"
+            dəyişən nr = R_ŞƏRH
+            əgər nömrə == ks onda nr = R_MƏTN_SÖNÜK
+            qr_mətn_aa(gx + RED_GUTTER - 6 - mətnin_hərfləri(nm) * AA_EN, y, nm, nr, R_GUTTER)
+            red_rənglə(i, yer, son, sea)
+            dövr c = 0-dan sütunlar - 1-ə qədər
+                dəyişən k = yer + sol + c
+                əgər k >= son onda dayan
+                dəyişən kod = rk(i, k)
+                əgər kod != 32 onda qr_hərf_aa(tx + c * AA_EN, y, kod, __oxu32(RƏNG_TMP + (k - yer) * 4), fon)
+            bitdi
+            əgər son >= len onda yer = -1 yoxsa yer = son + 1
+        bitdi
+    bitdi
+    # kursor
+    əgər i == fokus onda
+        dəyişən kx = tx + (kc - sol) * AA_EN
+        dəyişən ky = ty + (ks - üst) * AA_HÜND
+        qr_doldur(kx - 1, ky + 2, 2, AA_HÜND - 4, R_AKSENT)
+    bitdi
+    # status zolağı
+    dəyişən sy = py(i) + ph(i) - RED_STATUS_HÜND - 8
+    qr_doldur(px(i) + 1, sy - 2, pen(i) - 2, 1, R_KƏNAR)
+    qr_doldur(px(i) + 1, sy - 1, pen(i) - 2, RED_STATUS_HÜND, R_STATUS)
+    dəyişən ad = yol_adı(p_mətn[i])
+    əgər ad == "" onda ad = "adsız"
+    dəyişən sol_m = ad
+    əgər eq(i, 6) == 1 onda sol_m = ad + "  •"
+    dəyişən ty2 = sy + __böl(RED_STATUS_HÜND - AA_HÜND, 2) - 1
+    qr_mətn_aa(px(i) + 18, ty2, sol_m, R_MƏTN, R_STATUS)
+    dəyişən orta = "Sətir ${ks + 1}, Sütun ${kc + 1}"
+    əgər red_xəbər_pən == i və red_xəbər != "" onda orta = red_xəbər
+    dəyişən ox = px(i) + 18 + (mətnin_hərfləri(sol_m) + 4) * AA_EN
+    qr_mətn_aa(ox, ty2, orta, R_YAŞIL, R_STATUS)
+    dəyişən ipucu = "^S saxla"
+    əgər sea onda ipucu = "^S saxla  ^R işlət"
+    qr_mətn_aa(px(i) + pen(i) - 18 - mətnin_hərfləri(ipucu) * AA_EN, ty2, ipucu, R_MƏTN_SÖNÜK, R_STATUS)
+    əgər red_xəbər_pən == i onda
+        red_xəbər = ""
+        red_xəbər_pən = -1
+    bitdi
+bitdi
+
+funksiya red_klik(i, x, y)
+    dəyişən ty = red_mətn_y(i)
+    dəyişən tx = red_mətn_x(i)
+    əgər y < ty onda qaytar boş
+    dəyişən r = __böl(y - ty, AA_HÜND)
+    əgər r >= red_sətir_sayı_ekran(i) onda qaytar boş
+    dəyişən sətir = eq(i, 2) + r
+    dəyişən c = 0
+    əgər x > tx onda c = __böl(x - tx + __böl(AA_EN, 2), AA_EN)
+    c += eq(i, 5)
+    dəyişən baş = red_sətir_yeri(i, sətir)
+    əgər baş < 0 onda
+        eqoy(i, 4, rlen(i))
+    yoxsa
+        dəyişən son = red_sətir_sonu(i, baş)
+        dəyişən k = baş + c
+        əgər k > son onda k = son
+        eqoy(i, 4, k)
+    bitdi
+    məzmun_yenilə(i)
+bitdi
+
+# ===============================================================
+#  Fayllar — fayl meneceri
+# ===============================================================
+FM_SƏTİR = 38
+
+funksiya fm_adlar(i)
+    dəyişən adlar = []
+    dəyişən q = eq(i, 0)
+    əgər q != 1 onda adlar.əlavə_et("..")
+    hər ad içində sf_qovluq_adları(sf_inode_oxu(q))
+        adlar.əlavə_et(ad)
+    bitdi
+    qaytar adlar
+bitdi
+
+funksiya fm_üst_y(i) => py(i) + BAŞLIQ_HÜND + 12
+funksiya fm_siyahı_y(i) => py(i) + BAŞLIQ_HÜND + 12 + AA_HÜND + 26
+funksiya fm_sətir_sayı(i) => __böl(ph(i) - BAŞLIQ_HÜND - AA_HÜND - 38 - 52, FM_SƏTİR)
+
+funksiya fm_aç_pəncərə()
+    dəyişən say = pən_say
+    dəyişən x = __böl(qr_en * 52, 100) + (say & 3) * 30
+    dəyişən y = 110 + (say & 3) * 30
+    dəyişən i = pəncərə_yarat(3, "Fayllar", x, y, 560, 620, "")
+    əgər i < 0 onda qaytar -1
+    eləvə_sıfırla(i)
+    eqoy(i, 0, cari_qovluq)
+    əgər cari_qovluq <= 0 onda eqoy(i, 0, 1)
+    ekran_yenilə()
+    qaytar i
+bitdi
+
+funksiya fm_çək(i)
+    içəri_təmizlə(i)
+    dəyişən x = px(i) + 16
+    dəyişən en = pen(i) - 32
+    dəyişən y = fm_üst_y(i)
+    əgər deyil fs_var onda
+        qr_mətn_aa(x + 4, y + 4, "Disk formatlanmayıb", R_QIRMIZI, -1)
+        qr_mətn_aa(x + 4, y + 4 + AA_HÜND, "Qabıqda 'format' yazın", R_MƏTN_SÖNÜK, -1)
+        qaytar boş
+    bitdi
+    əgər eq(i, 0) <= 0 onda eqoy(i, 0, 1)
+    dəyişən q = eq(i, 0)
+    # ünvan zolağı
+    qr_yumru(x, y, en, AA_HÜND + 12, 8, 0xFFFFFF, 12)
+    qr_mətn_aa(x + 14, y + 6, qısalt(sf_yol_mətni(q), __böl(en - 28, AA_EN)), R_SARI, -1)
+    dəyişən adlar = fm_adlar(i)
+    dəyişən say = uzunluq(adlar)
+    dəyişən sətirlər = fm_sətir_sayı(i)
+    dəyişən seçim = eq(i, 1)
+    əgər seçim >= say onda seçim = say - 1
+    əgər seçim < 0 onda seçim = 0
+    eqoy(i, 1, seçim)
+    dəyişən sür = eq(i, 2)
+    əgər seçim < sür onda sür = seçim
+    əgər seçim >= sür + sətirlər onda sür = seçim - sətirlər + 1
+    əgər sür < 0 onda sür = 0
+    eqoy(i, 2, sür)
+    dəyişən ly = fm_siyahı_y(i)
+    əgər say == 0 onda
+        qr_mətn_aa(x + 14, ly + 6, "(boş qovluq)", R_MƏTN_SÖNÜK, -1)
+    bitdi
+    dəyişən nd = sf_inode_oxu(q)
+    dövr r = 0-dan sətirlər - 1-ə qədər
+        dəyişən idx = sür + r
+        əgər idx >= say onda dayan
+        dəyişən ad = adlar[idx]
+        dəyişən yy = ly + r * FM_SƏTİR
+        əgər idx == seçim onda
+            qr_yumru(x, yy, en, FM_SƏTİR - 4, 8, R_AKSENT, 70)
+            əgər i == fokus onda qr_yumru_çərçivə(x, yy, en, FM_SƏTİR - 4, 8, R_AKSENT, 140)
+        bitdi
+        dəyişən qovluqdur = doğru
+        dəyişən ölçü = 0
+        əgər ad != ".." onda
+            dəyişən n2 = sf_inode_oxu(sf_qovluqda_tap(nd, ad))
+            qovluqdur = n2[İ_NÖV] == 2
+            ölçü = n2[İ_ÖLÇÜ]
+        bitdi
+        dəyişən iy = yy + __böl(FM_SƏTİR - 4 - 22, 2)
+        əgər qovluqdur onda
+            qr_yumru(x + 14, iy + 2, 12, 6, 2, R_SARI, 200)
+            qr_yumru(x + 14, iy + 5, 26, 17, 3, R_SARI, 235)
+        yoxsa
+            dəyişən ir = 0xCBD5E1
+            əgər red_sea_mi(ad) onda ir = R_AKSENT
+            qr_yumru(x + 17, iy, 20, 24, 3, ir, 225)
+            qr_doldur(x + 21, iy + 8, 12, 2, R_PƏNCƏRƏ)
+            qr_doldur(x + 21, iy + 13, 12, 2, R_PƏNCƏRƏ)
+        bitdi
+        dəyişən ty = yy + __böl(FM_SƏTİR - 4 - AA_HÜND, 2)
+        dəyişən ar = R_MƏTN
+        əgər qovluqdur onda ar = R_MAVİ
+        qr_mətn_aa(x + 54, ty, qısalt(ad, __böl(en - 54 - 130, AA_EN)), ar, -1)
+        əgər deyil qovluqdur onda
+            dəyişən öm = "${ölçü} b"
+            əgər ölçü >= 1024 onda öm = "${__böl(ölçü, 1024)} KB"
+            qr_mətn_aa(x + en - 14 - mətnin_hərfləri(öm) * AA_EN, ty, öm, R_MƏTN_SÖNÜK, -1)
+        bitdi
+    bitdi
+    # ipucu
+    dəyişən hy = py(i) + ph(i) - AA_HÜND - 16
+    qr_mətn_aa(x + 4, hy, qısalt("Enter: aç · Backspace: geri", __böl(en - 8, AA_EN)), R_ŞƏRH, -1)
+bitdi
+
+funksiya fm_aç(i)
+    dəyişən adlar = fm_adlar(i)
+    dəyişən seçim = eq(i, 1)
+    əgər seçim < 0 və_ya seçim >= uzunluq(adlar) onda qaytar boş
+    dəyişən ad = adlar[seçim]
+    dəyişən q = eq(i, 0)
+    əgər ad == ".." onda
+        fm_yuxarı(i)
+        qaytar boş
+    bitdi
+    dəyişən inom = sf_qovluqda_tap(sf_inode_oxu(q), ad)
+    əgər inom == 0 onda qaytar boş
+    əgər sf_inode_oxu(inom)[İ_NÖV] == 2 onda
+        eqoy(i, 0, inom)
+        eqoy(i, 1, 1)
+        eqoy(i, 2, 0)
+        məzmun_yenilə(i)
+    yoxsa
+        dəyişən yol = sf_yol_mətni(q)
+        əgər yol == "/" onda yol = "/" + ad yoxsa yol = yol + "/" + ad
+        red_aç(yol)
+    bitdi
+bitdi
+
+funksiya fm_yuxarı(i)
+    dəyişən q = eq(i, 0)
+    əgər q == 1 onda qaytar boş
+    dəyişən v = sf_valideyn(q)
+    # geri qayıdanda gəldiyimiz qovluq seçimili olsun
+    dəyişən vnd = sf_inode_oxu(v)
+    dəyişən seçim = 0
+    dəyişən k = 0
+    əgər v != 1 onda k = 1
+    hər ad içində sf_qovluq_adları(vnd)
+        əgər sf_qovluqda_tap(vnd, ad) == q onda seçim = k
+        k += 1
+    bitdi
+    eqoy(i, 0, v)
+    eqoy(i, 1, seçim)
+    eqoy(i, 2, 0)
+    məzmun_yenilə(i)
+bitdi
+
+funksiya fm_klaviş(i, c)
+    əgər deyil fs_var onda qaytar boş
+    əgər c == K_YUXARI onda
+        əgər eq(i, 1) > 0 onda eqoy(i, 1, eq(i, 1) - 1)
+        məzmun_yenilə(i)
+    yoxsa əgər c == K_AŞAĞI onda
+        eqoy(i, 1, eq(i, 1) + 1)
+        məzmun_yenilə(i)
+    yoxsa əgər c == K_EV onda
+        eqoy(i, 1, 0)
+        məzmun_yenilə(i)
+    yoxsa əgər c == K_SON onda
+        eqoy(i, 1, 100000)
+        məzmun_yenilə(i)
+    yoxsa əgər c == 10 onda
+        fm_aç(i)
+    yoxsa əgər c == 8 onda
+        fm_yuxarı(i)
+    yoxsa əgər c == 23 və_ya c == 17 onda
+        pəncərə_bağla(i)
+        ekran_yenilə()
+    bitdi
+bitdi
+
+funksiya fm_klik(i, x, y)
+    əgər deyil fs_var onda qaytar boş
+    dəyişən ly = fm_siyahı_y(i)
+    əgər y < ly onda qaytar boş
+    dəyişən r = __böl(y - ly, FM_SƏTİR)
+    əgər r >= fm_sətir_sayı(i) onda qaytar boş
+    dəyişən idx = eq(i, 2) + r
+    əgər idx >= uzunluq(fm_adlar(i)) onda qaytar boş
+    dəyişən t = tiklər()
+    əgər idx == eq(i, 1) və eq(i, 4) == idx və t - eq(i, 3) < 60 onda
+        eqoy(i, 3, 0)
+        fm_aç(i)
+        qaytar boş
+    bitdi
+    eqoy(i, 1, idx)
+    eqoy(i, 3, t)
+    eqoy(i, 4, idx)
+    məzmun_yenilə(i)
+bitdi

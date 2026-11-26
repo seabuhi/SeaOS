@@ -18,6 +18,7 @@ yüklə "paket"
 yüklə "pencere"
 yüklə "sican"
 yüklə "kesme"
+yüklə "qeyd"
 yüklə "seaicra"
 
 # ---------------- boot məlumatı (yükləyici 0x500-ə yazır) ----------------
@@ -284,14 +285,44 @@ funksiya saat_tik_yoxla()
     dəyişən t = tiklər()
     əgər t - son_saat_tik >= 100 onda
         son_saat_tik = t
-        saat_çək()
+        saat_yenilə()
         saat_pəncərəsi_yenilə()
     bitdi
 bitdi
 
 # Skan kodunu simvola çevirir (0 — simvol deyil: shift, buraxma və s.)
+#  E0 ilə başlayan kodlar (oxlar, Home/End, Delete...) K_* kodlarına,
+#  Ctrl + hərf 1..26-ya çevrilir; Ctrl + Boşluq klaviatura düzənini dəyişir.
+e0_var = yalan
+ctrl = yalan
+
 funksiya skan_simvol(s)
-    əgər s == 0xE0 onda qaytar 0
+    əgər s == 0xE0 onda
+        e0_var = doğru
+        qaytar 0
+    bitdi
+    əgər e0_var onda
+        e0_var = yalan
+        əgər s == 0x1D onda
+            ctrl = doğru
+            qaytar 0
+        bitdi
+        əgər s == 0x9D onda
+            ctrl = yalan
+            qaytar 0
+        bitdi
+        əgər s == 0x48 onda qaytar K_YUXARI
+        əgər s == 0x50 onda qaytar K_AŞAĞI
+        əgər s == 0x4B onda qaytar K_SOL
+        əgər s == 0x4D onda qaytar K_SAĞ
+        əgər s == 0x47 onda qaytar K_EV
+        əgər s == 0x4F onda qaytar K_SON
+        əgər s == 0x53 onda qaytar K_SİL
+        əgər s == 0x49 onda qaytar K_SƏH_YUX
+        əgər s == 0x51 onda qaytar K_SƏH_AŞ
+        əgər s == 0x1C onda qaytar 10
+        qaytar 0
+    bitdi
     əgər s == 0x2A və_ya s == 0x36 onda
         shift = doğru
         qaytar 0
@@ -300,15 +331,80 @@ funksiya skan_simvol(s)
         shift = yalan
         qaytar 0
     bitdi
+    əgər s == 0x1D onda
+        ctrl = doğru
+        qaytar 0
+    bitdi
+    əgər s == 0x9D onda
+        ctrl = yalan
+        qaytar 0
+    bitdi
     əgər s == 0x3A onda
         caps = deyil caps
         qaytar 0
     bitdi
     əgər s >= 0x80 onda qaytar 0
+    əgər ctrl onda
+        əgər s == 0x39 onda
+            düzən_dəyiş()
+            qaytar 0
+        bitdi
+        dəyişən h = SKAN[s]
+        əgər h >= 97 və h <= 122 onda qaytar h - 96
+        qaytar 0
+    bitdi
+    əgər düzən_az onda
+        dəyişən a = az_simvol(s)
+        əgər a != 0 onda qaytar a
+    bitdi
     dəyişən c = 0
     əgər shift onda c = SKAN_BÖYÜK[s] yoxsa c = SKAN[s]
     əgər caps və deyil shift və c >= 97 və c <= 122 onda c -= 32
+    əgər caps və shift və c >= 65 və c <= 90 onda c += 32
     qaytar c
+bitdi
+
+# Azərbaycan (latın) düzəni: standart klaviaturada hərflərin yeri
+funksiya az_simvol(s)
+    dəyişən b = shift
+    əgər caps onda b = deyil b
+    əgər s == 0x11 onda
+        əgər b onda qaytar 0xDC
+        qaytar 0xFC                     # ü
+    bitdi
+    əgər s == 0x1A onda
+        əgər b onda qaytar 0xD6
+        qaytar 0xF6                     # ö
+    bitdi
+    əgər s == 0x1B onda
+        əgər b onda qaytar 0x11E
+        qaytar 0x11F                    # ğ
+    bitdi
+    əgər s == 0x27 onda
+        əgər b onda qaytar 73
+        qaytar 0x131                    # ı
+    bitdi
+    əgər s == 0x28 onda
+        əgər b onda qaytar 0x18F
+        qaytar 0x259                    # ə
+    bitdi
+    əgər s == 0x33 onda
+        əgər b onda qaytar 0xC7
+        qaytar 0xE7                     # ç
+    bitdi
+    əgər s == 0x34 onda
+        əgər b onda qaytar 0x15E
+        qaytar 0x15F                    # ş
+    bitdi
+    əgər s == 0x17 onda
+        əgər b onda qaytar 0x130
+        qaytar 105                      # i / İ
+    bitdi
+    əgər s == 0x35 onda
+        əgər shift onda qaytar 44
+        qaytar 46
+    bitdi
+    qaytar 0
 bitdi
 
 # Bir simvol gözləyir.
@@ -318,8 +414,12 @@ bitdi
 funksiya simvol_gözlə()
     nə qədər ki doğru
         əgər uzunluq(gözləyən_giriş) > 0 onda
-            dəyişən g = mətn_baytları(gözləyən_giriş)[0]
+            # birinci hərfin kod nöqtəsi (UTF-8 açılır)
+            dəyişən gb = mətn_baytları(gözləyən_giriş.kəs(0, 1))
             gözləyən_giriş = gözləyən_giriş.kəs(1)
+            dəyişən g = gb[0]
+            əgər uzunluq(gb) == 2 onda g = ((gb[0] & 0x1F) << 6) | (gb[1] & 0x3F)
+            əgər uzunluq(gb) == 3 onda g = ((gb[0] & 0x0F) << 12) | ((gb[1] & 0x3F) << 6) | (gb[2] & 0x3F)
             qaytar g
         bitdi
         əgər kəs_var onda
@@ -328,7 +428,9 @@ funksiya simvol_gözlə()
             dəyişən s = klav_oxu()
             əgər s >= 0 onda
                 dəyişən c = skan_simvol(s)
-                əgər c != 0 onda qaytar c
+                əgər c != 0 onda
+                    əgər deyil klaviş_ötür(c) onda qaytar c
+                bitdi
             yoxsa
                 __dayan()                   # kəsməyə qədər gözlə
             bitdi
@@ -338,19 +440,40 @@ funksiya simvol_gözlə()
                 sıçan_bayt(__io_oxu8(0x60))
             yoxsa əgər (st & 1) != 0 onda
                 dəyişən c2 = skan_simvol(__io_oxu8(0x60))
-                əgər c2 != 0 onda qaytar c2
+                əgər c2 != 0 onda
+                    əgər deyil klaviş_ötür(c2) onda qaytar c2
+                bitdi
             bitdi
         bitdi
     bitdi
 bitdi
 
+# Qabığın əmr tarixçəsi (yuxarı / aşağı oxlar)
+tarixçə = []
+tarix_yer = 0
+
+funksiya sətri_əvəz_et(köhnə, yeni)
+    dövr i = 1-dən uzunluq(köhnə)-ə qədər
+        ekran_simvol(8)
+    bitdi
+    əgər uzunluq(yeni) > 0 onda
+        yaz(yeni)
+        __os_boşalt()
+    bitdi
+    əgər deyil qr_var onda __kursor()
+bitdi
+
 funksiya sətir_oxu()
     dəyişən s = ""
+    tarix_yer = uzunluq(tarixçə)
     nə qədər ki doğru
         dəyişən k = simvol_gözlə()
         əgər k == 10 onda
             ekran_simvol(10)
             əgər deyil qr_var onda __kursor()
+            əgər uzunluq(s.təmizlə()) > 0 onda
+                əgər uzunluq(tarixçə) == 0 və_ya tarixçə[uzunluq(tarixçə) - 1] != s onda tarixçə.əlavə_et(s)
+            bitdi
             qaytar s
         yoxsa əgər k == 8 onda
             əgər uzunluq(s) > 0 onda
@@ -358,7 +481,33 @@ funksiya sətir_oxu()
                 ekran_simvol(8)
                 əgər deyil qr_var onda __kursor()
             bitdi
-        yoxsa əgər k >= 32 onda
+        yoxsa əgər k == K_YUXARI onda
+            əgər tarix_yer > 0 onda
+                tarix_yer -= 1
+                dəyişən y = tarixçə[tarix_yer]
+                sətri_əvəz_et(s, y)
+                s = y
+            bitdi
+        yoxsa əgər k == K_AŞAĞI onda
+            əgər tarix_yer < uzunluq(tarixçə) onda
+                tarix_yer += 1
+                dəyişən y2 = ""
+                əgər tarix_yer < uzunluq(tarixçə) onda y2 = tarixçə[tarix_yer]
+                sətri_əvəz_et(s, y2)
+                s = y2
+            bitdi
+        yoxsa əgər k == 12 onda
+            # Ctrl+L — ekranı təmizlə
+            əgər qr_var onda
+                kons_təmizlə()
+                ekran_yenilə()
+                rənglə(RƏNG_YAŞIL)
+                yaz("sea> ")
+                rənglə(RƏNG_AĞ)
+                yaz(s)
+                __os_boşalt()
+            bitdi
+        yoxsa əgər k >= 32 və k < 0x1000 onda
             s += simvol(k)
             ekran_simvol(k)
             əgər deyil qr_var onda __kursor()
@@ -501,6 +650,14 @@ funksiya kömək_göstər()
     göstər("  pəncərə siyahı     açıq pəncərələr")
     göstər("  pəncərə yeni saat|fayllar|haqqında")
     göstər("  pəncərə köçür <n> <x> <y> | gizlət <n> | göstər <n> | bağla <n>")
+    göstər("")
+    rənglə(RƏNG_SARI)
+    göstər("Tətbiqlər:")
+    rənglə(RƏNG_BOZ)
+    göstər("  qeyd <fayl>        mətn redaktoru (Ctrl+S saxla, Ctrl+R .sea işlət, Ctrl+W bağla)")
+    göstər("  fayllar            fayl meneceri (oxlar, Enter, iki klik)")
+    göstər("  Ctrl+Boşluq        klaviatura düzəni EN / AZ  (ə ı ö ü ş ç ğ)")
+    göstər("  ↑ ↓                əmr tarixçəsi;  Ctrl+L ekranı təmizləyir")
     göstər("")
     rənglə(RƏNG_SARI)
     göstər("SeaFS (qovluq sistemi):")
@@ -908,6 +1065,18 @@ funksiya əmri_işlət(sətir)
         bitdi
     yoxsa əgər əmr == "pəncərə" və_ya əmr == "pencere" onda
         əmr_pəncərə(hissə)
+    yoxsa əgər əmr == "qeyd" və_ya əmr == "redaktə" və_ya əmr == "redakte" və_ya əmr == "edit" onda
+        əgər deyil qr_var onda
+            göstər("Redaktor yalnız qrafika rejimində işləyir")
+        yoxsa əgər uzunluq(hissə) < 2 onda
+            göstər("İstifadə: qeyd <fayl>")
+        yoxsa
+            dəyişən r = red_aç(hissə[1])
+            əgər r == -2 onda göstər("Bu qovluqdur: ${hissə[1]}")
+            əgər r == -1 onda göstər("Pəncərə limiti doludur")
+        bitdi
+    yoxsa əgər əmr == "fayllar" onda
+        əgər qr_var onda fm_aç_pəncərə() yoxsa göstər("Fayl meneceri yalnız qrafika rejimində işləyir")
     yoxsa əgər əmr == "disk" onda
         əmr_disk()
     yoxsa əgər əmr == "paket" onda
@@ -955,7 +1124,7 @@ klaviatura_hazırla()
 klaviatura_oyat()
 __ata_kəsməsiz()
 əgər qr_başla(BM) onda
-    masaüstü_qur("SeaOS Qabığı  —  sea")
+    masaüstü_qur("Qabıq — sea")
     sıçan_başla()
 yoxsa
     ekranı_təmizlə()

@@ -14,7 +14,9 @@ cekirdek.bin  →  seaos/yukleyici.sea   (boot sektoru + uzun rejim + VESA — S
 seaos.img  →  virtual maşın / real kompüter
 ```
 
-![SeaOS](ekran-qrafika.png)
+![SeaOS — Qeyd redaktoru](redaktor.png)
+
+![SeaOS — Fayllar](fayllar.png)
 
 ## İşləyənlər
 
@@ -25,16 +27,18 @@ seaos.img  →  virtual maşın / real kompüter
 | **Qrafika** | Xətti kadr buferi: piksel, düzbucaqlı, qradient, çərçivə, blok köçürmə |
 | **Şrift** | **Öz şriftimiz** — 8×14 xana, 113 hərf, Azərbaycan hərfləri (ə ı ö ü ş ç ğ İ Ə) daxil |
 | **Masaüstü** | Qradientli fon, başlıq zolaqlı pəncərə, kölgə, tapaq (taskbar), "Başlat" düyməsi, canlı saat |
-| **Pəncərələr** | 8-ə qədər pəncərə: z-sıra, fokus, siçanla sürükləmə, kiçilt/bağla, tapaqda hər pəncərə üçün düymə, "Başlat" menyusundan yeni pəncərə. Növlər: qabıq, saat (böyük rəqəmlərlə), fayllar (SeaFS siyahısı), haqqında |
+| **Pəncərələr** | 8-ə qədər pəncərə: z-sıra, fokus, siçanla sürükləmə, kiçilt/bağla, tapaqda hər pəncərə üçün düymə, "Başlat" menyusundan yeni pəncərə, bağlanan pəncərənin yeri təkrar işlədilir. Klaviatura **fokusdakı pəncərəyə** gedir. Növlər: qabıq, saat, fayllar, Qeyd, haqqında |
+| **Qeyd (redaktor)** | Sətir nömrələri, cari sətrin işıqlandırılması, **Sea sintaksisinin rənglənməsi** (açar sözlər, sətirlər, ədədlər, şərhlər, funksiya çağırışları), avtomatik girinti, ağıllı Home, oxlar/PgUp/PgDn/Delete, siçanla kursor, şaquli və üfüqi sürüşmə. `Ctrl+S` saxlayır, `Ctrl+R` .sea faylını saxlayıb qabıqda işlədir, `Ctrl+W` bağlayır. Mətn Unicode kod nöqtələri kimi saxlanılır, diskə UTF-8 yazılır |
+| **Fayllar (fayl meneceri)** | Qovluq və fayl nişanları, ölçülər, seçim; oxlarla gəzmək, `Enter`/iki kliklə açmaq (qovluğa girir, faylı Qeyd-də açır), `Backspace` ilə yuxarı qovluğa |
 | **Konsol** | Pəncərənin içində mətn terminalı: sürüşdürmə, rənglər, kursor |
 | **Siçan** | PS/2 siçan (sorğu ilə), öz kursor şəkli, fon bərpası |
-| **Klaviatura** | PS/2, shift/caps, skan kodu cədvəli, kəsmə ilə halqa buferi |
+| **Klaviatura** | PS/2, shift/caps/ctrl, E0 düymələri (oxlar, Home/End, PgUp/PgDn, Delete), kəsmə ilə halqa buferi. **Azərbaycan düzəni** (ə ı ö ü ş ç ğ İ) — `Ctrl+Boşluq` və ya dokdakı EN/AZ düyməsi ilə |
 | **Kəsmələr** | IDT (256 giriş), PIC yenidən xəritələnib (IRQ → 32..47), PIT 100 Hz; işləyicilərin maşın kodunu çəkirdək özü yazır; boş vaxtda prosessor `hlt` ilə dayanır |
 | **Disk** | ATA PIO (LBA28) oxuma/yazma, IDENTIFY, kəsməsiz rejim (nIEN) |
 | **SeaFS** | Öz qovluq sistemimiz: super blok, blok xəritəsi, inode cədvəli, qovluqlar, fayllar |
 | **SeaPaket** | Paket anbarı diskdə; `paket siyahı`, `paket yüklə` → `/proqramlar/<ad>/` |
 | **Sea proqramları** | Sea-nın öz kompilyatoru və virtual maşını çəkirdəyin içindədir: `işlət <fayl.sea>` proqramı SeaOS-un daxilində kompilyasiya edib icra edir |
-| **Qabıq** | 30-a yaxın əmr, Azərbaycan və latın yazılışı |
+| **Qabıq** | 30-dan çox əmr, Azərbaycan və latın yazılışı, ↑/↓ ilə əmr tarixçəsi, `Ctrl+L` təmizləmə |
 | **Saat** | CMOS real vaxt saatı |
 
 Mətn rejimi (VGA 80×25) ehtiyat yol kimi saxlanılıb: VESA alınmasa, sistem yenə işləyir.
@@ -54,6 +58,9 @@ powershell -ExecutionPolicy Bypass -File seaos/isle.ps1 -Pencere -Qalsin
 
 # avtomatik sınaq: əmrləri yazıb ekran şəklini çəkir
 powershell -ExecutionPolicy Bypass -File seaos/isle.ps1 -Yaz "format|ls|saat"
+
+# ssenari faylından: xüsusi düymələr (<<c-s>>, <<up>>...), AZ hərfləri, ara şəkillər
+powershell -ExecutionPolicy Bypass -File seaos/isle.ps1 -Fayl seaos/testler/redaktor.txt -Gozle 1200
 ```
 
 Mühit dəyişənləri: `SEA_QRAFIKA=0` — mətn rejimində yığır; `SEA_CEKIRDEK=<fayl>` — başqa
@@ -73,6 +80,7 @@ Qovluq:  siyahı [yol] (ls), keç <yol> (cd), qovluq (pwd), qovluq_yarat (mkdir)
 Fayl:    yaz <fayl> <mətn>, oxu <fayl> (cat)
 Paket:   paket siyahı, paket yüklə <ad>
 Sea:     işlət <fayl.sea>   (proqramı SeaOS-un içində kompilyasiya edib işlədir)
+Tətbiq:  qeyd <fayl> (redaktor; yoxdursa yaradır), fayllar (fayl meneceri)
 Başqa:   əks <mətn>, hesabla 12 + 30, format
 ```
 
@@ -96,6 +104,7 @@ Başqa:   əks <mətn>, hesabla 12 + 30, format
 | `cekirdek/disk.sea` | ATA PIO disk sürücüsü |
 | `cekirdek/seafs.sea` | SeaFS qovluq sistemi |
 | `cekirdek/paket.sea` | SeaPaket paket meneceri |
+| `cekirdek/qeyd.sea` | Qeyd mətn redaktoru, Fayllar meneceri, klaviaturanın fokusdakı pəncərəyə yönləndirilməsi |
 | `cekirdek/seaicra.sea` | Sea kompilyatoru + VM-i çəkirdəyə bağlayır (`işlət` əmri) |
 | `paketler/` | Paketlərin mənbəyi (`paket.info` + fayllar) |
 

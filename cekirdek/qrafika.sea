@@ -21,6 +21,7 @@ funksiya qr_başla(bm)
     qr_sətir = __oxu32(bm + 24)
     qr_var = doğru
     şrift_qur()
+    aa_qur()
     qaytar doğru
 bitdi
 
@@ -173,4 +174,204 @@ funksiya qr_mətn_eni(m)
         əgər (b[i] & 0xC0) != 0x80 onda say += 1
     bitdi
     qaytar say * ŞRİFT_EN
+bitdi
+
+# ===============================================================
+#  Müasir görünüş üçün: alfa qarışdırma, yumru künclər, kölgələr,
+#  hamarlanmış mətn
+# ===============================================================
+
+# Bir pikseli alfa ilə qarışdırır (alfa 0..255)
+funksiya qr_qarışdır(x, y, rəng, alfa)
+    əgər x < 0 və_ya y < 0 və_ya x >= qr_en və_ya y >= qr_hünd və_ya alfa <= 0 onda qaytar boş
+    dəyişən ü = qr_fb + y * qr_sətir + x * 4
+    əgər alfa >= 255 onda
+        __yaz32(ü, rəng)
+        qaytar boş
+    bitdi
+    dəyişən arxa = __oxu32(ü)
+    dəyişən t = 255 - alfa
+    dəyişən r = (((rəng >> 16) & 255) * alfa + ((arxa >> 16) & 255) * t) >> 8
+    dəyişən g = (((rəng >> 8) & 255) * alfa + ((arxa >> 8) & 255) * t) >> 8
+    dəyişən b = ((rəng & 255) * alfa + (arxa & 255) * t) >> 8
+    __yaz32(ü, (r << 16) | (g << 8) | b)
+bitdi
+
+funksiya qr_doldur_alfa(x, y, en, hünd, rəng, alfa)
+    dövr yy = y-dan y + hünd - 1-ə qədər
+        dövr xx = x-dan x + en - 1-ə qədər
+            qr_qarışdır(xx, yy, rəng, alfa)
+        bitdi
+    bitdi
+bitdi
+
+# Tam ədəd kvadrat kök (yumru künclər üçün)
+funksiya qr_kök(n)
+    əgər n <= 0 onda qaytar 0
+    dəyişən x = n
+    dəyişən y = __böl(x + 1, 2)
+    nə qədər ki y < x
+        x = y
+        y = __böl(x + __böl(n, x), 2)
+    bitdi
+    qaytar x
+bitdi
+
+# Yumru künclü düzbucaqlı (kənarları hamarlanmış)
+funksiya qr_yumru(x, y, en, hünd, r, rəng, alfa)
+    əgər r * 2 > en onda r = __böl(en, 2)
+    əgər r * 2 > hünd onda r = __böl(hünd, 2)
+    dövr i = 0-dan hünd - 1-ə qədər
+        dəyişən içəri = 0
+        dəyişən dy = 0
+        əgər i < r onda dy = r - i
+        əgər i >= hünd - r onda dy = i - (hünd - r - 1)
+        əgər dy > 0 onda
+            dəyişən q = r * r - dy * dy
+            əgər q < 0 onda q = 0
+            içəri = r - qr_kök(q)
+        bitdi
+        əgər içəri < en onda
+            qr_doldur_alfa(x + içəri, y + i, en - içəri * 2, 1, rəng, alfa)
+            # kənar pikselini yarı şəffaf qoy — pilləkən effekti azalsın
+            əgər içəri > 0 onda
+                qr_qarışdır(x + içəri - 1, y + i, rəng, __böl(alfa, 2))
+                qr_qarışdır(x + en - içəri, y + i, rəng, __böl(alfa, 2))
+            bitdi
+        bitdi
+    bitdi
+bitdi
+
+# Yumru çərçivə (1 piksel)
+funksiya qr_yumru_çərçivə(x, y, en, hünd, r, rəng, alfa)
+    əgər r * 2 > en onda r = __böl(en, 2)
+    əgər r * 2 > hünd onda r = __böl(hünd, 2)
+    dövr i = 0-dan hünd - 1-ə qədər
+        dəyişən içəri = 0
+        dəyişən dy = 0
+        əgər i < r onda dy = r - i
+        əgər i >= hünd - r onda dy = i - (hünd - r - 1)
+        əgər dy > 0 onda
+            dəyişən q = r * r - dy * dy
+            əgər q < 0 onda q = 0
+            içəri = r - qr_kök(q)
+        bitdi
+        əgər i == 0 və_ya i == hünd - 1 onda
+            qr_doldur_alfa(x + içəri, y + i, en - içəri * 2, 1, rəng, alfa)
+        yoxsa
+            qr_qarışdır(x + içəri, y + i, rəng, alfa)
+            qr_qarışdır(x + en - 1 - içəri, y + i, rəng, alfa)
+        bitdi
+    bitdi
+bitdi
+
+# Yumşaq kölgə: bir neçə qat, aşağı doğru sürüşmüş
+funksiya qr_kölgə(x, y, en, hünd, r, qat)
+    dövr i = qat-dan 1-ə qədər
+        dəyişən d = i * 2
+        qr_yumru(x - d, y - d + i + 2, en + d * 2, hünd + d * 2, r + d, 0x000000, 10)
+    bitdi
+bitdi
+
+# ---------------- hamarlanmış mətn ----------------
+funksiya qr_hərf_aa(x, y, kod, rəng, fon)
+    əgər x <= 0 - AA_EN və_ya x >= qr_en və_ya y <= 0 - AA_HÜND və_ya y >= qr_hünd onda qaytar boş
+    dəyişən yer = aa_yeri(kod)
+    dövr r = 0-dan AA_HÜND - 1-ə qədər
+        dəyişən py = y + r
+        əgər py >= 0 və py < qr_hünd onda
+            dəyişən sıra = qr_fb + py * qr_sətir
+            dövr c = 0-dan AA_EN - 1-ə qədər
+                dəyişən px = x + c
+                əgər px >= 0 və px < qr_en onda
+                    dəyişən a = __oxu8(yer + r * AA_EN + c)
+                    əgər fon >= 0 onda
+                        əgər a == 0 onda
+                            __yaz32(sıra + px * 4, fon)
+                        yoxsa əgər a >= 252 onda
+                            __yaz32(sıra + px * 4, rəng)
+                        yoxsa
+                            dəyişən t = 255 - a
+                            dəyişən rr = (((rəng >> 16) & 255) * a + ((fon >> 16) & 255) * t) >> 8
+                            dəyişən gg = (((rəng >> 8) & 255) * a + ((fon >> 8) & 255) * t) >> 8
+                            dəyişən bb = ((rəng & 255) * a + (fon & 255) * t) >> 8
+                            __yaz32(sıra + px * 4, (rr << 16) | (gg << 8) | bb)
+                        bitdi
+                    yoxsa əgər a > 0 onda
+                        qr_qarışdır(px, py, rəng, a)
+                    bitdi
+                bitdi
+            bitdi
+        bitdi
+    bitdi
+bitdi
+
+# UTF-8 mətni hamarlanmış şriftlə çəkir
+funksiya qr_mətn_aa(x, y, m, rəng, fon)
+    dəyişən b = mətn_baytları(m)
+    dəyişən i = 0
+    dəyişən cx = x
+    nə qədər ki i < uzunluq(b)
+        dəyişən c = b[i]
+        dəyişən kod = c
+        əgər c < 128 onda
+            i += 1
+        yoxsa əgər c >= 0xC0 və c < 0xE0 və i + 1 < uzunluq(b) onda
+            kod = ((c & 0x1F) << 6) | (b[i + 1] & 0x3F)
+            i += 2
+        yoxsa əgər c >= 0xE0 və i + 2 < uzunluq(b) onda
+            kod = ((c & 0x0F) << 12) | ((b[i + 1] & 0x3F) << 6) | (b[i + 2] & 0x3F)
+            i += 3
+        yoxsa
+            i += 1
+            kod = 63
+        bitdi
+        qr_hərf_aa(cx, y, kod, rəng, fon)
+        cx += AA_EN
+    bitdi
+    qaytar cx
+bitdi
+
+funksiya qr_mətn_eni_aa(m)
+    dəyişən b = mətn_baytları(m)
+    dəyişən say = 0
+    dövr i = 0-dan uzunluq(b) - 1-ə qədər
+        əgər (b[i] & 0xC0) != 0x80 onda say += 1
+    bitdi
+    qaytar say * AA_EN
+bitdi
+
+# Böyük hamarlanmış mətn (saat üçün): hər piksel ölçü × ölçü
+funksiya qr_mətn_nəhəng(x, y, m, rəng, ölçü)
+    dəyişən b = mətn_baytları(m)
+    dəyişən i = 0
+    dəyişən cx = x
+    nə qədər ki i < uzunluq(b)
+        dəyişən c = b[i]
+        dəyişən kod = c
+        əgər c < 128 onda
+            i += 1
+        yoxsa əgər c >= 0xC0 və c < 0xE0 və i + 1 < uzunluq(b) onda
+            kod = ((c & 0x1F) << 6) | (b[i + 1] & 0x3F)
+            i += 2
+        yoxsa
+            i += 1
+            kod = 63
+        bitdi
+        dəyişən yer = aa_yeri(kod)
+        dövr r = 0-dan AA_HÜND - 1-ə qədər
+            dövr cc = 0-dan AA_EN - 1-ə qədər
+                dəyişən a = __oxu8(yer + r * AA_EN + cc)
+                əgər a > 0 onda
+                    dövr sy = 0-dan ölçü - 1-ə qədər
+                        dövr sx = 0-dan ölçü - 1-ə qədər
+                            qr_qarışdır(cx + cc * ölçü + sx, y + r * ölçü + sy, rəng, a)
+                        bitdi
+                    bitdi
+                bitdi
+            bitdi
+        bitdi
+        cx += AA_EN * ölçü
+    bitdi
+    qaytar cx
 bitdi
