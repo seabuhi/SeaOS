@@ -1,5 +1,14 @@
 # SeaOS — Sea dilində yazılmış əməliyyat sistemi
 
+> **Bu repoda yalnız SeaOS-un öz mənbəyi var.** Yığmaq üçün Sea dilinin alətləri
+> (`sea-vm.exe`, `seaos/sea-cilpaq.exe`) və mənbəyi (`kompilyator/`, `seavm/`, `yerli/`)
+> lazımdır — onlar Sea layihəsinin əsas reposundadır. Bu qovluq orada `seaos/` kimi durur,
+> aşağıdakı əmrlər də həmin reponun kökündən işlədilir.
+>
+> Lisenziya: [LICENSE](LICENSE) (bütün hüquqlar qorunur). Şriftlər — SIL OFL 1.1
+> ([sriftler/OFL.txt](sriftler/OFL.txt)).
+
+
 Boot sektorundan qrafik interfeysə qədər **hər şey Sea dilindədir**. Nə C, nə assembler
 (nasm/gas), nə linker, nə də hazır kitabxana: maşın kodunun hər baytını özümüz yazmışıq.
 Mətn **öz TrueType mühərrikimizlə** çəkilir (Sea-da yazılıb); şrift faylı — açıq lisenziyalı

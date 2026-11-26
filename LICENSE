@@ -1,0 +1,31 @@
+SEAIS PROPRIETARY SOFTWARE LICENSE AGREEMENT
+(MÜLKİYYƏT VƏ QAPALI MƏNBƏ LİSENZİYA MÜQAVİLƏSİ)
+
+Müəllif Hüququ (c) 2026 SeaIS & Savelya Educational Academy.
+Bütün Hüquqlar Qorunur. (All Rights Reserved).
+
+DİQQƏT: BU PROQRAM TƏMİNATI AÇIQ MƏNBƏLİ (OPEN-SOURCE) DEYİLDİR.
+
+1. İSTİFADƏ HÜQUQU (LICENSE GRANT):
+Bu lisenziya son istifadəçilərə proqram təminatının rəsmi olaraq paylanan binar icra
+fayllarını (sea.exe, seais.exe, VS Code uzantısı və s.) fərdi, təhsil və ya daxili
+məqsədlərlə sərbəst şəkildə quraşdırmaq və istifadə etmək hüququ verir.
+
+2. QADAĞAN EDİLƏN HƏRƏKƏTLƏR (RESTRICTIONS):
+Müəllifin yazılı və rəsmi icazəsi olmadan aşağıdakı hərəkətlər QƏTİ QADAĞANDIR:
+a) Proqramın mənbə kodunu (source code) icazəsiz köçürmək, paylaşmaq və ya dərc etmək;
+b) Mənbə kodunu və ya binar modulları dekompilyasiya etmək, tərsinə mühəndislik
+   (reverse engineering) tətbiq etmək və ya daxili alqoritmləri kənarlaşdırmaq;
+c) Proqram təminatını və ya onun törəmə variantlarını öz adına çıxarmaq və ya
+   öz mülkiyyəti kimi təqdim etmək;
+d) Proqramın daxilindəki müəllif hüququ, ticarət nişanı və ya loqo bildirişlərini
+   silmək və ya dəyişdirmək.
+
+3. MÜLKİYYƏT HÜQUQU (OWNERSHIP):
+SeaIS proqramlaşdırma dili mühərriki, sintaksis arxitekturası, transmilyator mexanizmi
+və rəsmi dizayn elementləri müəllifin müstəsna əqli mülkiyyətidir.
+
+4. ZƏMANƏTİN OLMAMASI (NO WARRANTY):
+Proqram təminatı "OLDUĞU KİMİ" (AS IS) təqdim olunur. Müəllif proqramın fasiləsiz və ya
+xətasız işləyəcəyinə, həmçinin aparat vasitələrinə (ESP32, dron və s.) vurula biləcək
+hər hansı fiziki və ya proqram təminatı zərərlərinə görə məsuliyyət daşımır.
