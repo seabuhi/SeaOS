@@ -1,0 +1,10 @@
+// Masaüstü, nişanlar və TTF şrift sınağı
+<<sekil:sr1>>
+format
+başlat /nümunələr/toplar.sea
+qeyd /salam.sea
+<<gozle>>
+# Şrift: Geist və Cascadia Mono — ə ı ö ü ş ç ğ İ
+dəyişən ad = "SeaOS"
+<<gozle>>
+<<sekil:sr2>>

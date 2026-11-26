@@ -1144,7 +1144,9 @@ bitdi
 #  çevrilir. Kənarlar yumşalır — mətn köhnə piksel şriftinə yox,
 #  müasir hamar şriftə oxşayır.
 # ===============================================================
-AA_EN = 16
+ATL_EN = 16                      # köhnə (bitmap) atlasın xanası
+ATL_HÜND = 28
+AA_EN = 16                       # mətn xanası: TTF yüklənəndə dəyişir
 AA_HÜND = 28
 AA_BAZA = 0x460000               # atlas: hər hərf 16 × 28 bayt (alfa)
 AA_İŞ1 = 0x480000                # köməkçi: 16x28 bayt
@@ -1157,7 +1159,7 @@ funksiya aa_yeri(kod)
     dəyişən i = şrift_indeks[k]
     əgər i == 0 onda i = şrift_indeks[63]
     əgər i == 0 onda qaytar AA_BAZA
-    qaytar AA_BAZA + (i - 1) * AA_EN * AA_HÜND
+    qaytar AA_BAZA + (i - 1) * ATL_EN * ATL_HÜND
 bitdi
 
 # EPX: w × h ölçülü 0/1 şəbəkəni iki dəfə böyüdür
@@ -1205,15 +1207,15 @@ funksiya aa_qur()
         bitdi
         # 2) iki dəfə EPX: 8x14 → 16x28 → 32x56
         aa_epx(AA_İŞ1, AA_İŞ2, ŞRİFT_EN, ŞRİFT_HÜND)
-        aa_epx(AA_İŞ2, AA_İŞ1 + 0x2000, AA_EN, AA_HÜND)
+        aa_epx(AA_İŞ2, AA_İŞ1 + 0x2000, ATL_EN, ATL_HÜND)
         # 3) 32x56 → 16x28, hər 2x2 blokun ortası alfa olur
         dəyişən böyük = AA_İŞ1 + 0x2000
-        dəyişən hədəf = AA_BAZA + g * AA_EN * AA_HÜND
-        dövr y = 0-dan AA_HÜND - 1-ə qədər
-            dövr x = 0-dan AA_EN - 1-ə qədər
+        dəyişən hədəf = AA_BAZA + g * ATL_EN * ATL_HÜND
+        dövr y = 0-dan ATL_HÜND - 1-ə qədər
+            dövr x = 0-dan ATL_EN - 1-ə qədər
                 dəyişən s = __oxu8(böyük + (y * 2) * 32 + x * 2) + __oxu8(böyük + (y * 2) * 32 + x * 2 + 1)
                 s += __oxu8(böyük + (y * 2 + 1) * 32 + x * 2) + __oxu8(böyük + (y * 2 + 1) * 32 + x * 2 + 1)
-                __yaz8(hədəf + y * AA_EN + x, s * 63)
+                __yaz8(hədəf + y * ATL_EN + x, s * 63)
             bitdi
         bitdi
     bitdi

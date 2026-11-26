@@ -14,8 +14,9 @@ dövr i = 1-dən 3-ə qədər
 <<c-r>><<noenter>>
 <<gozle>>
 <<gozle>>
-<<gozle>>
 <<sekil:red3>>
+<<c-w>><<noenter>>
+<<c-w>><<noenter>>
 qovluq_yarat sənədlər
 yaz sənədlər/plan.txt Bu gün: redaktor və fayl meneceri
 fayllar

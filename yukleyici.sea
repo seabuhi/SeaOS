@@ -308,12 +308,12 @@ funksiya mərhələ2(çəkirdək_sektor, qrafika = yalan)
         a.yüklə_m(AX, 18)                       # en
         a.cmp_i16(AX, 640)
         a.jcc(J_B, "rejim_sonrakı")
-        a.cmp_i16(AX, 1921)                     # 1920-dən böyük rejimlər alınmır
+        a.cmp_i16(AX, 1601)                     # monitora sığsın: en <= 1600
         a.jcc(J_AE, "rejim_sonrakı")
         a.yüklə_m(BX, 20)                       # hündürlük
         a.cmp_i16(BX, 480)
         a.jcc(J_B, "rejim_sonrakı")
-        a.cmp_i16(BX, 1201)
+        a.cmp_i16(BX, 901)                      # hündürlük <= 900 (virtual maşının pəncərəsinə sığır)
         a.jcc(J_AE, "rejim_sonrakı")
         a.yüklə_m(DX, 16)                       # sətrin baytları (pitch)
         a.yüklə_m(DI, 40)                       # kadr buferi (aşağı söz)

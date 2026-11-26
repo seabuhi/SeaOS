@@ -55,6 +55,7 @@ $xususi = @{
     'up'=@('e0','48','e0','c8'); 'down'=@('e0','50','e0','d0'); 'left'=@('e0','4b','e0','cb'); 'right'=@('e0','4d','e0','cd')
     'home'=@('e0','47','e0','c7'); 'end'=@('e0','4f','e0','cf'); 'del'=@('e0','53','e0','d3')
     'pgup'=@('e0','49','e0','c9'); 'pgdn'=@('e0','51','e0','d1')
+    'c-tab'=@('1d','0f','8f','9d')
 }
 function Duzen-Deyis { $script:duzenAz = -not $script:duzenAz; return @('1d','39','b9','9d') }
 
@@ -116,6 +117,9 @@ if (Test-Path $vdi) {
 & $vb createvm --name $ad --ostype Other_64 --register | Out-Null
 & $vb modifyvm $ad --memory 1024 --vram 128 --firmware bios --graphicscontroller vboxvga `
     --audio-driver none --nic1 none --boot1 disk --boot2 none --boot3 none --boot4 none | Out-Null
+# 16:9 rejimi (VBE siyahisina elave olunur) ve pencereye uygun olcekleme
+& $vb setextradata $ad "CustomVideoMode1" "1600x900x32" | Out-Null
+& $vb setextradata $ad "GUI/Scale" "true" | Out-Null
 & $vb storagectl $ad --name "IDE" --add ide | Out-Null
 & $vb storageattach $ad --storagectl "IDE" --port 0 --device 0 --type hdd --medium $vdi | Out-Null
 

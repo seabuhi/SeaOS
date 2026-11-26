@@ -57,7 +57,7 @@ DOK_HÜND = 56
 DOK_KƏNAR = 24
 BAŞLIQ_HÜND = 44
 KÜNC = 12
-BAŞLAT_EN = 130
+BAŞLAT_EN = 104
 DOK_DÜYMƏ_EN = 230
 MENYU_EN = 330
 MENYU_SƏTİR = 40
@@ -77,6 +77,7 @@ K_SON = 0x1006                   # End
 K_SİL = 0x1007                   # Delete
 K_SƏH_YUX = 0x1008               # PgUp
 K_SƏH_AŞ = 0x1009                # PgDn
+K_PƏN_KEÇ = 0x100A               # Ctrl+Tab — növbəti pəncərə
 
 düzən_az = yalan                 # klaviatura düzəni: yalan — EN, doğru — AZ
 pən_say = 0
@@ -195,6 +196,7 @@ funksiya ən_üst()
 bitdi
 
 funksiya pəncərə_bağla(i)
+    əgər pnöv(i) == 5 onda proses_pəncərəsi_bağlandı(i)
     əgər i == 0 onda
         pqoy(0, 6, 1)
     yoxsa
@@ -211,6 +213,24 @@ bitdi
 funksiya pəncərə_göstər_i(i)
     pqoy(i, 6, 0)
     pəncərə_qaldır(i)
+bitdi
+
+# Ctrl+Tab: ən altdakı görünən pəncərəni qaldırır — hamısı növbə ilə gəlir
+funksiya pəncərə_növbəti()
+    dəyişən ən = -1
+    dəyişən ənz = 0
+    dövr i = 0-dan pən_say - 1-ə qədər
+        əgər pəncərə_görünür(i) və i != fokus onda
+            əgər ən < 0 və_ya pq(i, 7) < ənz onda
+                ən = i
+                ənz = pq(i, 7)
+            bitdi
+        bitdi
+    bitdi
+    əgər ən < 0 onda qaytar boş
+    menyu_açıq = yalan
+    pəncərə_qaldır(ən)
+    ekran_yenilə()
 bitdi
 
 funksiya pəncərə_tap(x, y)
@@ -304,7 +324,184 @@ funksiya masaüstü_çək()
     bitdi
     qr_mətn_aa(DOK_KƏNAR + 6, 24, "SeaOS", 0xD6E2F5, -1)
     qr_mətn_aa(DOK_KƏNAR + 6, 24 + AA_HÜND, "Sea dilində yazılmış sistem", 0x6E86A8, -1)
+    masaüstü_nişanları_çək()
 bitdi
+
+# ===============================================================
+#  Proqramlar: masaüstü nişanları və dokda sancılmış düymələr
+#  Nişanlar (loqolar) kodla çəkilir: qradientli yumru kvadrat + simvol.
+# ===============================================================
+APP_ADLAR = ["Terminal", "Fayllar", "Qeyd", "Saat", "Toplar", "Rəssam", "Haqqında"]
+APP_SAY = 7
+DOK_APP_SAY = 4                  # dokda sancılmış: Terminal, Fayllar, Qeyd, Saat
+DOK_İKON = 36
+DOK_İKON_ARA = 46
+MASA_X = 26
+MASA_Y = 96
+MASA_EN = 96
+MASA_HÜND = 104
+MASA_İKON = 58
+masa_seçili = -1
+masa_son_klik = 0
+
+# Qradientli yumru düzbucaq (hər sətir öz rəngi ilə)
+funksiya qr_yumru_qrad(x, y, en, hünd, r, üst, alt)
+    əgər r * 2 > en onda r = __böl(en, 2)
+    əgər r * 2 > hünd onda r = __böl(hünd, 2)
+    dəyişən r1 = (üst >> 16) & 255
+    dəyişən g1 = (üst >> 8) & 255
+    dəyişən b1 = üst & 255
+    dəyişən r2 = (alt >> 16) & 255
+    dəyişən g2 = (alt >> 8) & 255
+    dəyişən b2 = alt & 255
+    dövr i = 0-dan hünd - 1-ə qədər
+        dəyişən içəri = 0
+        dəyişən dy = 0
+        əgər i < r onda dy = r - i
+        əgər i >= hünd - r onda dy = i - (hünd - r - 1)
+        əgər dy > 0 onda
+            dəyişən q = r * r - dy * dy
+            əgər q < 0 onda q = 0
+            içəri = r - qr_kök(q)
+        bitdi
+        dəyişən rr = r1 + __böl((r2 - r1) * i, hünd)
+        dəyişən gg = g1 + __böl((g2 - g1) * i, hünd)
+        dəyişən bb = b1 + __böl((b2 - b1) * i, hünd)
+        dəyişən rəng = (rr << 16) | (gg << 8) | bb
+        əgər içəri < en onda
+            qr_doldur(x + içəri, y + i, en - içəri * 2, 1, rəng)
+            əgər içəri > 0 onda
+                qr_qarışdır(x + içəri - 1, y + i, rəng, 128)
+                qr_qarışdır(x + en - içəri, y + i, rəng, 128)
+            bitdi
+        bitdi
+    bitdi
+bitdi
+
+funksiya qr_dairə(cx, cy, r, rəng)
+    qr_yumru(cx - r, cy - r, r * 2, r * 2, r, rəng, 255)
+bitdi
+
+# Proqramın loqosu: s — ölçü (piksel)
+funksiya ikon_çək(id, x, y, s)
+    dəyişən u = __böl(s, 16)
+    dəyişən k = __böl(s * 22, 100)
+    qr_kölgə(x, y, s, s, k, 3)
+    əgər id == 0 onda
+        qr_yumru_qrad(x, y, s, s, k, 0x3B4A63, 0x0B1220)
+        qr_yazı(x + __böl(s * 20, 100), y + __böl(s * 24, 100), ">_", __böl(s * 44, 100), 0x4ADE80)
+    yoxsa əgər id == 1 onda
+        qr_yumru_qrad(x, y, s, s, k, 0x60A5FA, 0x1D4ED8)
+        qr_yumru(x + u * 3, y + u * 4, u * 5, u * 3, u, 0xFEF3C7, 255)
+        qr_yumru(x + u * 3, y + u * 5, u * 10, u * 7, u, 0xFCD34D, 255)
+        qr_doldur(x + u * 3, y + u * 7, u * 10, 1, 0xF59E0B)
+    yoxsa əgər id == 2 onda
+        qr_yumru_qrad(x, y, s, s, k, 0xFBBF24, 0xD97706)
+        qr_yumru(x + u * 4, y + u * 3, u * 8, u * 10, u, 0xFFFFFF, 255)
+        dövr t = 0-dan 3-ə qədər
+            qr_doldur(x + u * 5 + 1, y + u * 5 + t * u * 2, u * 6 - 2 - (t & 1) * u * 2, __böl(u, 2) + 1, 0xCBD5E1)
+        bitdi
+    yoxsa əgər id == 3 onda
+        qr_yumru_qrad(x, y, s, s, k, 0xA78BFA, 0x6D28D9)
+        dəyişən cx = x + __böl(s, 2)
+        dəyişən cy = y + __böl(s, 2)
+        qr_dairə(cx, cy, u * 5, 0xFFFFFF)
+        qr_doldur(cx - 1, cy - u * 4, 3, u * 4, 0x4C1D95)
+        qr_doldur(cx, cy - 1, u * 3, 3, 0x7C3AED)
+        qr_dairə(cx, cy, 2, 0x4C1D95)
+    yoxsa əgər id == 4 onda
+        qr_yumru_qrad(x, y, s, s, k, 0x2DD4BF, 0x0F766E)
+        qr_dairə(x + u * 5, y + u * 10, u * 3, 0xFDE68A)
+        qr_dairə(x + u * 10, y + u * 6, u * 3 + 1, 0xF472B6)
+        qr_dairə(x + u * 11, y + u * 11, u * 2, 0xFFFFFF)
+    yoxsa əgər id == 5 onda
+        qr_yumru_qrad(x, y, s, s, k, 0xF472B6, 0xBE185D)
+        qr_dairə(x + __böl(s, 2), y + __böl(s, 2), u * 5, 0xFFF1F2)
+        qr_dairə(x + u * 6, y + u * 6, u + 1, 0x3B82F6)
+        qr_dairə(x + u * 10, y + u * 6, u + 1, 0x10B981)
+        qr_dairə(x + u * 6, y + u * 10, u + 1, 0xF59E0B)
+        qr_dairə(x + u * 10, y + u * 10, u + 1, 0xEF4444)
+    yoxsa
+        qr_yumru_qrad(x, y, s, s, k, 0x64748B, 0x1E293B)
+        dəyişən m = "S"
+        dəyişən ö = __böl(s * 60, 100)
+        qr_yazı(x + __böl(s - qr_yazı_eni(m, ö), 2), y + __böl(s * 12, 100), m, ö, 0x7DD3FC)
+    bitdi
+    # yuxarıda incə işıq xətti — şüşə effekti
+    qr_doldur_alfa(x + k, y + 1, s - k * 2, 1, 0xFFFFFF, 70)
+bitdi
+
+funksiya masa_hücrə_x(id) => MASA_X + __böl(id, 6) * MASA_EN
+funksiya masa_hücrə_y(id) => MASA_Y + __qalıq(id, 6) * MASA_HÜND
+
+funksiya masaüstü_nişanları_çək()
+    dövr id = 0-dan APP_SAY - 1-ə qədər
+        dəyişən hx = masa_hücrə_x(id)
+        dəyişən hy = masa_hücrə_y(id)
+        əgər id == masa_seçili onda
+            qr_yumru(hx + 4, hy, MASA_EN - 8, MASA_HÜND - 6, 12, 0xFFFFFF, 34)
+            qr_yumru_çərçivə(hx + 4, hy, MASA_EN - 8, MASA_HÜND - 6, 12, 0xFFFFFF, 60)
+        bitdi
+        dəyişən ix = hx + __böl(MASA_EN - MASA_İKON, 2)
+        ikon_çək(id, ix, hy + 8, MASA_İKON)
+        dəyişən ad = APP_ADLAR[id]
+        dəyişən ölçü = 14
+        dəyişən en = qr_yazı_eni(ad, ölçü)
+        dəyişən tx = hx + __böl(MASA_EN - en, 2)
+        dəyişən ty = hy + 8 + MASA_İKON + 8
+        qr_yazı(tx + 1, ty + 1, ad, ölçü, 0x000000)
+        qr_yazı(tx, ty, ad, ölçü, 0xF1F5F9)
+    bitdi
+bitdi
+
+funksiya masa_nişan_tap(x, y)
+    dövr id = 0-dan APP_SAY - 1-ə qədər
+        əgər sahədədir(x, y, masa_hücrə_x(id) + 4, masa_hücrə_y(id), MASA_EN - 8, MASA_HÜND - 6) onda qaytar id
+    bitdi
+    qaytar -1
+bitdi
+
+# Proqramı açır
+funksiya app_aç(id)
+    masa_seçili = -1
+    menyu_açıq = yalan
+    əgər id == 0 onda
+        pəncərə_göstər_i(0)
+        ekran_yenilə()
+    yoxsa əgər id == 1 onda
+        fm_aç_pəncərə()
+    yoxsa əgər id == 2 onda
+        red_aç("qeydlər.txt")
+    yoxsa əgər id == 3 onda
+        yeni_pəncərə(2)
+    yoxsa əgər id == 4 və_ya id == 5 onda
+        dəyişən yol = "/nümunələr/toplar.sea"
+        əgər id == 5 onda yol = "/nümunələr/rəssam.sea"
+        əgər proses_fayldan(yol) < 0 onda
+            pəncərə_göstər_i(0)
+            ekran_yenilə()
+            göstər("Nümunə proqramlar diskdədir: əvvəlcə 'format' yazın.")
+        bitdi
+    yoxsa
+        yeni_pəncərə(1)
+    bitdi
+bitdi
+
+funksiya masaüstü_klik(x, y)
+    dəyişən id = masa_nişan_tap(x, y)
+    dəyişən t = tiklər()
+    əgər id >= 0 və id == masa_seçili və t - masa_son_klik < 60 onda
+        app_aç(id)
+        qaytar boş
+    bitdi
+    masa_seçili = id
+    masa_son_klik = t
+    ekran_yenilə()
+bitdi
+
+# Dokda sancılmış proqram düymələrinin başlanğıcı
+funksiya dok_app_x() => dok_x + 12 + BAŞLAT_EN + 14
+funksiya dok_pən_x() => dok_app_x() + DOK_APP_SAY * DOK_İKON_ARA + 10
 
 # ---------------- dok ----------------
 funksiya dok_hesabla()
@@ -312,7 +509,7 @@ funksiya dok_hesabla()
     dövr i = 0-dan pən_say - 1-ə qədər
         əgər pcanlı(i) == 1 onda say += 1
     bitdi
-    dok_en = BAŞLAT_EN + 26 + say * (DOK_DÜYMƏ_EN + 10) + 370
+    dok_en = BAŞLAT_EN + 26 + DOK_APP_SAY * DOK_İKON_ARA + 10 + say * (DOK_DÜYMƏ_EN + 10) + 370
     əgər dok_en > qr_en - 2 * DOK_KƏNAR onda dok_en = qr_en - 2 * DOK_KƏNAR
     dok_x = __böl(qr_en - dok_en, 2)
 bitdi
@@ -345,7 +542,10 @@ funksiya tapaq_çək()
     əgər menyu_açıq onda ba = 255
     qr_yumru(bx, y + 10, BAŞLAT_EN, DOK_HÜND - 20, 10, R_AKSENT, ba)
     qr_mətn_aa(bx + 22, y + 10 + __böl(DOK_HÜND - 20 - AA_HÜND, 2), "Başlat", 0xFFFFFF, -1)
-    dəyişən x = bx + BAŞLAT_EN + 14
+    dövr a = 0-dan DOK_APP_SAY - 1-ə qədər
+        ikon_çək(a, dok_app_x() + a * DOK_İKON_ARA, y + __böl(DOK_HÜND - DOK_İKON, 2), DOK_İKON)
+    bitdi
+    dəyişən x = dok_pən_x()
     dövr i = 0-dan pən_say - 1-ə qədər
         əgər pcanlı(i) == 1 və x + DOK_DÜYMƏ_EN <= dok_x + dok_en - 360 onda
             dəyişən aktiv = i == fokus və pgizli(i) == 0
@@ -485,6 +685,8 @@ funksiya məzmun_çək(i)
         saat_məzmun_çək(i)
     yoxsa əgər pnöv(i) == 4 onda
         red_çək(i)
+    yoxsa əgər pnöv(i) == 5 onda
+        kt_köçür(i)
     yoxsa
         fm_çək(i)
     bitdi
@@ -561,8 +763,16 @@ bitdi
 
 funksiya kons_görünür() => pən_say > 0 və pəncərə_görünür(0)
 
+kons_tam_çəkilir = yalan          # kons_yenidən_çək işləyəndə örtülmə yoxlanmır
+ekran_köhnə = yalan               # örtülü qabığa yazılıb: boş vaxtda ekran yenilənsin
+
 funksiya kons_sətir_görünür(sətir)
     əgər deyil kons_görünür() onda qaytar yalan
+    # üstündə başqa pəncərə varsa birbaşa çəkmirik (bufer qalır, sonra çəkiləcək)
+    əgər deyil kons_tam_çəkilir və üstü_örtülüdür(0) onda
+        ekran_köhnə = doğru
+        qaytar yalan
+    bitdi
     dəyişən y = kons_y + sətir * AA_HÜND
     qaytar y >= 0 və y + AA_HÜND <= qr_hünd - 8
 bitdi
@@ -575,6 +785,7 @@ bitdi
 
 funksiya kons_yenidən_çək()
     əgər deyil kons_görünür() onda qaytar boş
+    kons_tam_çəkilir = doğru
     içəri_təmizlə(0)
     dövr s = 0-dan kons_sətir_say - 1-ə qədər
         dövr c = 0-dan kons_sütun_say - 1-ə qədər
@@ -583,6 +794,7 @@ funksiya kons_yenidən_çək()
         bitdi
     bitdi
     kons_kursor(doğru)
+    kons_tam_çəkilir = yalan
 bitdi
 
 funksiya kons_təmizlə()
@@ -604,10 +816,13 @@ funksiya kons_sürüşdür()
         kons_kod[i] = 32
         kons_rəngi[i] = R_MƏTN
     bitdi
-    əgər kons_görünür() onda
+    əgər kons_görünür() və deyil üstü_örtülüdür(0) onda
         dəyişən h = kons_sətir_say * AA_HÜND
+        # siçan kursoru ekranla birlikdə köçürülməsin
+        sıçan_sil()
         qr_köçür(kons_x, kons_y, kons_y + AA_HÜND, kons_sütun_say * AA_EN, h - AA_HÜND)
         qr_doldur(kons_x, kons_y + h - AA_HÜND, kons_sütun_say * AA_EN, AA_HÜND, R_PƏNCƏRƏ)
+        sıçan_çək()
     bitdi
     kons_sətir -= 1
 bitdi
@@ -661,9 +876,9 @@ funksiya masaüstü_qur(başlıq)
     fokus = -1
     p_başlıq = []
     p_mətn = []
-    dəyişən en = __böl(qr_en * 78, 100)
-    dəyişən hünd = __böl(qr_hünd * 70, 100)
-    pəncərə_yarat(0, başlıq, 60, 76, en, hünd, "")
+    dəyişən en = __böl(qr_en * 66, 100)
+    dəyişən hünd = __böl(qr_hünd * 64, 100)
+    pəncərə_yarat(0, başlıq, MASA_X + MASA_EN * 2 + 30, 70, en, hünd, "")
     kons_ölçü_yenilə()
     masaüstü_çək()
     pəncərələri_çək()
@@ -681,7 +896,7 @@ funksiya yeni_pəncərə(növ)
         i = pəncərə_yarat(2, "Saat", x, y, 380, 220, "")
     yoxsa
         i = pəncərə_yarat(1, "Haqqında", x, y, 760, 300,
-            "SeaOS 0.5\nSea dilində yazılmış əməliyyat sistemi.\n\nÇəkirdək, sürücülər, qovluq sistemi, qrafika,\npəncərələr, redaktor və Sea-nın özü — hamısı bir dildə.\nNə C, nə assembler, nə hazır kitabxana.")
+            "SeaOS 0.7\nSea dilində yazılmış əməliyyat sistemi.\n\nÇəkirdək, sürücülər, qovluq sistemi, qrafika,\npəncərələr, proseslər, redaktor və Sea-nın özü — hamısı bir dildə.\nNə C, nə assembler, nə hazır kitabxana.")
     bitdi
     əgər i >= 0 onda ekran_yenilə()
     qaytar i
@@ -721,7 +936,13 @@ funksiya klik_başla(x, y)
             düzən_dəyiş()
             qaytar boş
         bitdi
-        dəyişən bx = dok_x + 12 + BAŞLAT_EN + 14
+        dövr a = 0-dan DOK_APP_SAY - 1-ə qədər
+            əgər sahədədir(x, y, dok_app_x() + a * DOK_İKON_ARA - 4, dy + 6, DOK_İKON + 8, DOK_HÜND - 12) onda
+                app_aç(a)
+                qaytar boş
+            bitdi
+        bitdi
+        dəyişən bx = dok_pən_x()
         dövr i = 0-dan pən_say - 1-ə qədər
             əgər pcanlı(i) == 1 onda
                 əgər sahədədir(x, y, bx, dy + 10, DOK_DÜYMƏ_EN, DOK_HÜND - 20) onda
@@ -750,7 +971,10 @@ funksiya klik_başla(x, y)
         qaytar boş
     bitdi
     dəyişən n = pəncərə_tap(x, y)
-    əgər n < 0 onda qaytar boş
+    əgər n < 0 onda
+        masaüstü_klik(x, y)
+        qaytar boş
+    bitdi
     əgər n != fokus onda
         pəncərə_qaldır(n)
         ekran_yenilə()

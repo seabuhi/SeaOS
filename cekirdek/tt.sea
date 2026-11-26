@@ -1,0 +1,666 @@
+# ===============================================================
+#  SeaOS şrift mühərriki — TrueType (TTF), tamamilə Sea dilində
+#
+#  Şrift faylları disk obrazının ŞRİFT_SEKTOR hissəsindədir (obraz.sea
+#  yazır), çəkirdək açılanda yaddaşa oxunur. Burada:
+#    - TTF cədvəlləri: head, maxp, hhea, hmtx, cmap (format 4), loca, glyf
+#    - hərfin konturları: düz və kvadratik Bezier seqmentləri,
+#      kompozit hərflər (ə, ş, ö kimi hərflər çox vaxt belədir)
+#    - hamarlanmış rəstrləşdirmə: hər piksel sətrində 4 alt-sətir,
+#      üfüqi örtük dəqiq hesablanır (sıfırdan fərqli dolama qaydası)
+#    - hərf keşi: (şrift, ölçü, kod) → hazır alfa xəritəsi
+#
+#  Koordinatlar 26.6 sabit nöqtəlidir (1 piksel = 64 vahid).
+#  Şriftlər: 0 — interfeys (Geist), 1 — terminal üçün monoşrift (Geist Mono).
+#  Diskdə monoşrift yoxdursa terminal da Geist işlədir: hərflər sabit
+#  enli xanaların ortasına qoyulur. Lisenziya: seaos/sriftler/OFL.txt.
+# ===============================================================
+
+ŞRİFT_SEKTOR = 20480
+TT_YADDAŞ = 0x800000             # şrift faylları (≤ 512 KB)
+TT_MƏL = 0x506000                # hər şrift üçün 128 bayt: cədvəl ünvanları və ölçülər
+TT_NX = 0x490000                 # nöqtələrin x-i (int64 × 4096)
+TT_NY = 0x498000
+TT_ON = 0x4A0000                 # nöqtə bayraqları
+TT_KONT = 0x4A1000               # konturların son nöqtəsi
+TT_KƏNAR = 0x4A2000              # kənarlar: x0 y0 x1 y1 (int64 × 4)
+TT_ACC = 0x4C2000                # örtük toplayıcısı (int32, ≤ 256×256)
+TT_KƏS = 0x502000                # alt-sətirlə kəsişmələr: x
+TT_KƏS_D = 0x504000              # kəsişmənin istiqaməti
+TT_KEŞ = 0x880000                # hərf keşi
+TT_KEŞ_SON = 0xF00000
+TT_İNDEKS = 0xF00000             # 16384 × 16 bayt: açar, ünvan
+TT_KƏNAR_MAKS = 4000
+TT_NÖQTƏ_MAKS = 4000
+
+tt_var = yalan
+tt_keş_yer = TT_KEŞ
+tt_nq = 0
+tt_nk = 0
+tt_ne = 0
+
+# İnterfeys ölçüləri (tt_qur dəyişir)
+UI_ŞRİFT = 0
+MONO_ŞRİFT = 1
+UI_ÖLÇÜ = 16
+MONO_ÖLÇÜ = 16
+ui_bx = 0                        # sətir qutusunun yuxarısından əsas xəttə qədər
+mono_mərkəz = yalan              # monoşrift yoxdur: hərfləri xananın ortasına qoy
+mono_bx = 0
+
+funksiya tt_u8(a) => __oxu8(a)
+funksiya tt_u16(a) => (__oxu8(a) << 8) | __oxu8(a + 1)
+funksiya tt_u32(a) => (tt_u16(a) << 16) | tt_u16(a + 2)
+
+funksiya tt_i16(a)
+    dəyişən v = tt_u16(a)
+    əgər v >= 32768 onda qaytar v - 65536
+    qaytar v
+bitdi
+
+funksiya tm(f, s) => __oxu64(TT_MƏL + f * 128 + s * 8)
+
+funksiya tmqoy(f, s, v)
+    __yaz64(TT_MƏL + f * 128 + s * 8, v)
+bitdi
+
+# Mənfi ədədlər üçün də düzgün: aşağı və yuxarı yuvarlaqlaşdırma (64-ə bölmə)
+funksiya tt_aşağı64(v)
+    əgər v >= 0 onda qaytar v >> 6
+    qaytar 0 - ((0 - v + 63) >> 6)
+bitdi
+
+funksiya tt_yuxarı64(v) => 0 - tt_aşağı64(0 - v)
+
+funksiya tt_böl(a, b)
+    əgər b == 0 onda qaytar 0
+    əgər (a < 0) == (b < 0) onda qaytar __böl(mütləq_tam(a), mütləq_tam(b))
+    qaytar 0 - __böl(mütləq_tam(a), mütləq_tam(b))
+bitdi
+
+funksiya mütləq_tam(v)
+    əgər v < 0 onda qaytar 0 - v
+    qaytar v
+bitdi
+
+# ---------------- cədvəllər ----------------
+funksiya tt_cədvəl(b, etiket)
+    dəyişən n = tt_u16(b + 4)
+    dövr i = 0-dan n - 1-ə qədər
+        dəyişən r = b + 12 + i * 16
+        əgər tt_u32(r) == etiket onda qaytar b + tt_u32(r + 8)
+    bitdi
+    qaytar 0
+bitdi
+
+funksiya tt_font_qur(f, b)
+    dəyişən head = tt_cədvəl(b, 0x68656164)
+    dəyişən maxp = tt_cədvəl(b, 0x6D617870)
+    dəyişən hhea = tt_cədvəl(b, 0x68686561)
+    dəyişən hmtx = tt_cədvəl(b, 0x686D7478)
+    dəyişən cmap = tt_cədvəl(b, 0x636D6170)
+    dəyişən loca = tt_cədvəl(b, 0x6C6F6361)
+    dəyişən glyf = tt_cədvəl(b, 0x676C7966)
+    əgər head == 0 və_ya maxp == 0 və_ya hhea == 0 və_ya hmtx == 0 onda qaytar yalan
+    əgər cmap == 0 və_ya loca == 0 və_ya glyf == 0 onda qaytar yalan
+    tmqoy(f, 0, b)
+    tmqoy(f, 1, tt_u16(head + 18))
+    tmqoy(f, 2, loca)
+    tmqoy(f, 3, glyf)
+    tmqoy(f, 4, tt_i16(head + 50))
+    tmqoy(f, 5, hmtx)
+    tmqoy(f, 6, tt_u16(hhea + 34))
+    tmqoy(f, 8, tt_i16(hhea + 4))
+    tmqoy(f, 9, tt_i16(hhea + 6))
+    tmqoy(f, 10, tt_i16(hhea + 8))
+    tmqoy(f, 11, tt_u16(maxp + 4))
+    # cmap: Unicode BMP, format 4
+    tmqoy(f, 7, 0)
+    dəyişən n = tt_u16(cmap + 2)
+    dövr i = 0-dan n - 1-ə qədər
+        dəyişən r = cmap + 4 + i * 8
+        dəyişən pl = tt_u16(r)
+        dəyişən en = tt_u16(r + 2)
+        dəyişən sub = cmap + tt_u32(r + 4)
+        əgər tt_u16(sub) == 4 və ((pl == 3 və en == 1) və_ya pl == 0) onda tmqoy(f, 7, sub)
+    bitdi
+    əgər tm(f, 7) == 0 onda qaytar yalan
+    tmqoy(f, 12, 1)
+    qaytar doğru
+bitdi
+
+funksiya tt_glif_no(f, c)
+    dəyişən s = tm(f, 7)
+    əgər s == 0 və_ya c > 0xFFFF və_ya c < 0 onda qaytar 0
+    dəyişən segx2 = tt_u16(s + 6)
+    dəyişən sonlar = s + 14
+    dəyişən başlar = sonlar + segx2 + 2
+    dəyişən fərqlər = başlar + segx2
+    dəyişən sürüşmələr = fərqlər + segx2
+    dövr i = 0-dan __böl(segx2, 2) - 1-ə qədər
+        dəyişən e = tt_u16(sonlar + i * 2)
+        əgər e >= c onda
+            dəyişən st = tt_u16(başlar + i * 2)
+            əgər st > c onda qaytar 0
+            dəyişən d = tt_u16(fərqlər + i * 2)
+            dəyişən ro = tt_u16(sürüşmələr + i * 2)
+            əgər ro == 0 onda qaytar (c + d) & 0xFFFF
+            dəyişən g = tt_u16(sürüşmələr + i * 2 + ro + (c - st) * 2)
+            əgər g == 0 onda qaytar 0
+            qaytar (g + d) & 0xFFFF
+        bitdi
+    bitdi
+    qaytar 0
+bitdi
+
+funksiya tt_glif_yeri(f, g)
+    əgər tm(f, 4) == 0 onda qaytar tt_u16(tm(f, 2) + g * 2) * 2
+    qaytar tt_u32(tm(f, 2) + g * 4)
+bitdi
+
+funksiya tt_irəli(f, g)
+    dəyişən n = tm(f, 6)
+    əgər g < n onda qaytar tt_u16(tm(f, 5) + g * 4)
+    qaytar tt_u16(tm(f, 5) + (n - 1) * 4)
+bitdi
+
+# ---------------- konturlar ----------------
+# Hərfin nöqtələrini (şrift vahidlərində) TT_NX/TT_NY-yə əlavə edir
+funksiya tt_nöqtələr(f, g, dx, dy, dərinlik)
+    əgər dərinlik > 6 və_ya g >= tm(f, 11) onda qaytar boş
+    dəyişən o1 = tt_glif_yeri(f, g)
+    dəyişən o2 = tt_glif_yeri(f, g + 1)
+    əgər o2 <= o1 onda qaytar boş
+    dəyişən p = tm(f, 3) + o1
+    dəyişən nc = tt_i16(p)
+    əgər nc < 0 onda
+        # kompozit hərf: hissələri sürüşdürərək yığırıq
+        dəyişən q = p + 10
+        nə qədər ki doğru
+            dəyişən fl = tt_u16(q)
+            dəyişən gi = tt_u16(q + 2)
+            q += 4
+            dəyişən a1 = 0
+            dəyişən a2 = 0
+            əgər (fl & 1) != 0 onda
+                a1 = tt_i16(q)
+                a2 = tt_i16(q + 2)
+                q += 4
+            yoxsa
+                a1 = tt_u8(q)
+                a2 = tt_u8(q + 1)
+                əgər a1 >= 128 onda a1 -= 256
+                əgər a2 >= 128 onda a2 -= 256
+                q += 2
+            bitdi
+            əgər (fl & 2) == 0 onda
+                a1 = 0
+                a2 = 0
+            bitdi
+            əgər (fl & 8) != 0 onda
+                q += 2
+            yoxsa əgər (fl & 0x40) != 0 onda
+                q += 4
+            yoxsa əgər (fl & 0x80) != 0 onda
+                q += 8
+            bitdi
+            tt_nöqtələr(f, gi, dx + a1, dy + a2, dərinlik + 1)
+            əgər (fl & 0x20) == 0 onda dayan
+        bitdi
+        qaytar boş
+    bitdi
+    əgər nc == 0 onda qaytar boş
+    dəyişən baş = tt_nq
+    dəyişən say = tt_u16(p + 10 + (nc - 1) * 2) + 1
+    əgər baş + say > TT_NÖQTƏ_MAKS və_ya tt_nk + nc > 500 onda qaytar boş
+    dövr ki0 = 0-dan nc - 1-ə qədər
+        __yaz64(TT_KONT + (tt_nk + ki0) * 8, baş + tt_u16(p + 10 + ki0 * 2))
+    bitdi
+    tt_nk += nc
+    dəyişən ins = tt_u16(p + 10 + nc * 2)
+    dəyişən fp = p + 12 + nc * 2 + ins
+    # bayraqlar (təkrarla)
+    dəyişən k = 0
+    nə qədər ki k < say
+        dəyişən b = tt_u8(fp)
+        fp += 1
+        __yaz8(TT_ON + baş + k, b)
+        k += 1
+        əgər (b & 8) != 0 onda
+            dəyişən t = tt_u8(fp)
+            fp += 1
+            dəyişən tk = 0
+            nə qədər ki tk < t və k < say
+                __yaz8(TT_ON + baş + k, b)
+                k += 1
+                tk += 1
+            bitdi
+        bitdi
+    bitdi
+    # x koordinatları
+    dəyişən x = 0
+    dövr kx = 0-dan say - 1-ə qədər
+        dəyişən bx = __oxu8(TT_ON + baş + kx)
+        əgər (bx & 2) != 0 onda
+            dəyişən ddx = tt_u8(fp)
+            fp += 1
+            əgər (bx & 16) != 0 onda x += ddx yoxsa x -= ddx
+        yoxsa əgər (bx & 16) == 0 onda
+            x += tt_i16(fp)
+            fp += 2
+        bitdi
+        __yaz64(TT_NX + (baş + kx) * 8, x + dx)
+    bitdi
+    # y koordinatları
+    dəyişən y = 0
+    dövr ky = 0-dan say - 1-ə qədər
+        dəyişən by = __oxu8(TT_ON + baş + ky)
+        əgər (by & 4) != 0 onda
+            dəyişən ddy = tt_u8(fp)
+            fp += 1
+            əgər (by & 32) != 0 onda y += ddy yoxsa y -= ddy
+        yoxsa əgər (by & 32) == 0 onda
+            y += tt_i16(fp)
+            fp += 2
+        bitdi
+        __yaz64(TT_NY + (baş + ky) * 8, y + dy)
+    bitdi
+    tt_nq = baş + say
+bitdi
+
+# ---------------- kənarlar ----------------
+funksiya tt_kənar(x0, y0, x1, y1)
+    əgər y0 == y1 və_ya tt_ne >= TT_KƏNAR_MAKS onda qaytar boş
+    dəyişən a = TT_KƏNAR + tt_ne * 32
+    __yaz64(a, x0)
+    __yaz64(a + 8, y0)
+    __yaz64(a + 16, x1)
+    __yaz64(a + 24, y1)
+    tt_ne += 1
+bitdi
+
+funksiya tt_əyri(x0, y0, cx, cy, x1, y1)
+    dəyişən n = 6
+    dəyişən px0 = x0
+    dəyişən py0 = y0
+    dövr k = 1-dən n-ə qədər
+        dəyişən u = n - k
+        dəyişən nx = tt_böl(x0 * u * u + 2 * cx * u * k + x1 * k * k, n * n)
+        dəyişən ny = tt_böl(y0 * u * u + 2 * cy * u * k + y1 * k * k, n * n)
+        tt_kənar(px0, py0, nx, ny)
+        px0 = nx
+        py0 = ny
+    bitdi
+bitdi
+
+funksiya tt_px(i) => __oxu64(TT_NX + i * 8)
+funksiya tt_py(i) => __oxu64(TT_NY + i * 8)
+funksiya tt_on(i) => (__oxu8(TT_ON + i) & 1) != 0
+
+# Bir konturu kənarlara çevirir (nöqtələr artıq 26.6 piksel koordinatlarındadır)
+funksiya tt_kontur(s0, e0)
+    dəyişən n = e0 - s0 + 1
+    əgər n < 2 onda qaytar boş
+    dəyişən j = -1
+    dövr k = 0-dan n - 1-ə qədər
+        əgər j < 0 və tt_on(s0 + k) onda j = k
+    bitdi
+    dəyişən bx = 0
+    dəyişən by = 0
+    dəyişən ilk = 0
+    əgər j < 0 onda
+        # bütün nöqtələr əyri nəzarət nöqtəsidir: başlanğıc ilə son arasındakı orta nöqtə
+        bx = tt_böl(tt_px(e0) + tt_px(s0), 2)
+        by = tt_böl(tt_py(e0) + tt_py(s0), 2)
+        ilk = 0
+    yoxsa
+        bx = tt_px(s0 + j)
+        by = tt_py(s0 + j)
+        ilk = j + 1
+    bitdi
+    dəyişən ax = bx
+    dəyişən ay = by
+    dəyişən nəz = yalan
+    dəyişən cx = 0
+    dəyişən cy = 0
+    dəyişən addım = n
+    əgər j >= 0 onda addım = n - 1
+    dövr k = 0-dan addım - 1-ə qədər
+        dəyişən idx = s0 + __qalıq(ilk + k, n)
+        dəyişən x = tt_px(idx)
+        dəyişən y = tt_py(idx)
+        əgər tt_on(idx) onda
+            əgər nəz onda
+                tt_əyri(ax, ay, cx, cy, x, y)
+                nəz = yalan
+            yoxsa
+                tt_kənar(ax, ay, x, y)
+            bitdi
+            ax = x
+            ay = y
+        yoxsa
+            əgər nəz onda
+                dəyişən mx = tt_böl(cx + x, 2)
+                dəyişən my = tt_böl(cy + y, 2)
+                tt_əyri(ax, ay, cx, cy, mx, my)
+                ax = mx
+                ay = my
+            bitdi
+            cx = x
+            cy = y
+            nəz = doğru
+        bitdi
+    bitdi
+    əgər nəz onda tt_əyri(ax, ay, cx, cy, bx, by) yoxsa tt_kənar(ax, ay, bx, by)
+bitdi
+
+# ---------------- rəstrləşdirmə ----------------
+funksiya tt_örtük(sıra, w, xa, xb)
+    dəyişən a = xa
+    dəyişən b = xb
+    əgər a < 0 onda a = 0
+    əgər b > w * 64 onda b = w * 64
+    əgər b <= a onda qaytar boş
+    dəyişən pa = a >> 6
+    dəyişən pb = b >> 6
+    əgər pa == pb onda
+        __yaz32(sıra + pa * 4, __oxu32(sıra + pa * 4) + (b - a))
+        qaytar boş
+    bitdi
+    __yaz32(sıra + pa * 4, __oxu32(sıra + pa * 4) + 64 - (a & 63))
+    dövr p = pa + 1-dən pb - 1-ə qədər
+        __yaz32(sıra + p * 4, __oxu32(sıra + p * 4) + 64)
+    bitdi
+    əgər pb < w onda __yaz32(sıra + pb * 4, __oxu32(sıra + pb * 4) + (b & 63))
+bitdi
+
+funksiya tt_rəsterlə(w, h, hədəf)
+    dövr i = 0-dan w * h - 1-ə qədər
+        __yaz32(TT_ACC + i * 4, 0)
+    bitdi
+    dövr sətir = 0-dan h - 1-ə qədər
+        dəyişən sıra = TT_ACC + sətir * w * 4
+        dövr alt = 0-dan 3-ə qədər
+            dəyişən ys = sətir * 64 + 8 + alt * 16
+            dəyişən nx = 0
+            dövr e = 0-dan tt_ne - 1-ə qədər
+                dəyişən ka = TT_KƏNAR + e * 32
+                dəyişən y0 = __oxu64(ka + 8)
+                dəyişən y1 = __oxu64(ka + 24)
+                dəyişən d = 0
+                əgər y0 <= ys və ys < y1 onda d = 1
+                əgər y1 <= ys və ys < y0 onda d = -1
+                əgər d != 0 və nx < 1000 onda
+                    dəyişən x0 = __oxu64(ka)
+                    dəyişən x1 = __oxu64(ka + 16)
+                    dəyişən xx = x0 + tt_böl((ys - y0) * (x1 - x0), y1 - y0)
+                    # sıralı yerləşdir
+                    dəyişən m = nx
+                    nə qədər ki m > 0 və __oxu64(TT_KƏS + (m - 1) * 8) > xx
+                        __yaz64(TT_KƏS + m * 8, __oxu64(TT_KƏS + (m - 1) * 8))
+                        __yaz64(TT_KƏS_D + m * 8, __oxu64(TT_KƏS_D + (m - 1) * 8))
+                        m -= 1
+                    bitdi
+                    __yaz64(TT_KƏS + m * 8, xx)
+                    __yaz64(TT_KƏS_D + m * 8, d)
+                    nx += 1
+                bitdi
+            bitdi
+            dəyişən dolama = 0
+            dəyişən əvvəlki = 0
+            dövr k = 0-dan nx - 1-ə qədər
+                dəyişən kx = __oxu64(TT_KƏS + k * 8)
+                əgər dolama != 0 onda tt_örtük(sıra, w, əvvəlki, kx)
+                dolama += __oxu64(TT_KƏS_D + k * 8)
+                əvvəlki = kx
+            bitdi
+        bitdi
+    bitdi
+    dövr i2 = 0-dan w * h - 1-ə qədər
+        dəyişən a = __oxu32(TT_ACC + i2 * 4)
+        əgər a > 255 onda a = 255
+        # tünd fonda açıq mətn incə görünməsin: orta tonları bir az gücləndir
+        a = a + ((a * (255 - a)) >> 9)
+        əgər a > 255 onda a = 255
+        __yaz8(hədəf + i2, a)
+    bitdi
+bitdi
+
+# ---------------- hərf keşi ----------------
+# Hərf yazısı: [en][hünd][sol][üst][irəli 26.6] (int64) + alfa baytları
+funksiya tt_keşi_sıfırla()
+    dövr i = 0-dan 16384 * 2 - 1-ə qədər
+        __yaz64(TT_İNDEKS + i * 8, 0)
+    bitdi
+    tt_keş_yer = TT_KEŞ
+bitdi
+
+funksiya tt_hərf_yarat(f, ölçü, kod)
+    dəyişən g = tt_glif_no(f, kod)
+    əgər g == 0 və kod != 32 onda g = tt_glif_no(f, 63)
+    dəyişən upem = tm(f, 1)
+    dəyişən irəli = __böl(tt_irəli(f, g) * ölçü * 64, upem)
+    tt_nq = 0
+    tt_nk = 0
+    tt_ne = 0
+    tt_nöqtələr(f, g, 0, 0, 0)
+    dəyişən w = 0
+    dəyişən h = 0
+    dəyişən ox = 0
+    dəyişən oy = 0
+    əgər tt_nq > 0 onda
+        dəyişən minx = 1000000000
+        dəyişən miny = 1000000000
+        dəyişən maxx = -1000000000
+        dəyişən maxy = -1000000000
+        dövr i = 0-dan tt_nq - 1-ə qədər
+            dəyişən x = tt_böl(tt_px(i) * ölçü * 64, upem)
+            dəyişən y = 0 - tt_böl(tt_py(i) * ölçü * 64, upem)
+            __yaz64(TT_NX + i * 8, x)
+            __yaz64(TT_NY + i * 8, y)
+            əgər x < minx onda minx = x
+            əgər x > maxx onda maxx = x
+            əgər y < miny onda miny = y
+            əgər y > maxy onda maxy = y
+        bitdi
+        ox = tt_aşağı64(minx)
+        oy = tt_aşağı64(miny)
+        w = tt_yuxarı64(maxx) - ox + 1
+        h = tt_yuxarı64(maxy) - oy + 1
+        əgər w > 256 onda w = 256
+        əgər h > 256 onda h = 256
+        dövr i2 = 0-dan tt_nq - 1-ə qədər
+            __yaz64(TT_NX + i2 * 8, tt_px(i2) - ox * 64)
+            __yaz64(TT_NY + i2 * 8, tt_py(i2) - oy * 64)
+        bitdi
+        dəyişən s0 = 0
+        dövr c = 0-dan tt_nk - 1-ə qədər
+            dəyişən e0 = __oxu64(TT_KONT + c * 8)
+            tt_kontur(s0, e0)
+            s0 = e0 + 1
+        bitdi
+    bitdi
+    əgər tt_keş_yer + 40 + w * h + 8 > TT_KEŞ_SON onda qaytar 0
+    dəyişən yer = tt_keş_yer
+    __yaz64(yer, w)
+    __yaz64(yer + 8, h)
+    __yaz64(yer + 16, ox)
+    __yaz64(yer + 24, oy)
+    __yaz64(yer + 32, irəli)
+    əgər w > 0 və h > 0 onda tt_rəsterlə(w, h, yer + 40)
+    tt_keş_yer = yer + 40 + ((w * h + 7) & (0 - 8))
+    qaytar yer
+bitdi
+
+funksiya tt_hərf(f, ölçü, kod)
+    dəyişən açar = (f << 40) | (ölçü << 24) | (kod & 0xFFFFFF) | (1 << 48)
+    dəyişən hs = ((kod * 40503) ^ (ölçü * 2654435) ^ (f * 7919)) & 16383
+    dövr k = 0-dan 16383-ə qədər
+        dəyişən yuva = TT_İNDEKS + ((hs + k) & 16383) * 16
+        dəyişən kk = __oxu64(yuva)
+        əgər kk == açar onda qaytar __oxu64(yuva + 8)
+        əgər kk == 0 onda
+            dəyişən r = tt_hərf_yarat(f, ölçü, kod)
+            əgər r == 0 onda
+                tt_keşi_sıfırla()
+                qaytar tt_hərf_yarat_yaz(f, ölçü, kod, açar, hs)
+            bitdi
+            __yaz64(yuva, açar)
+            __yaz64(yuva + 8, r)
+            qaytar r
+        bitdi
+    bitdi
+    qaytar 0
+bitdi
+
+# Keş doldu: təmizləndikdən sonra təzədən yaradıb yazır
+funksiya tt_hərf_yarat_yaz(f, ölçü, kod, açar, hs)
+    dəyişən r = tt_hərf_yarat(f, ölçü, kod)
+    əgər r == 0 onda qaytar 0
+    __yaz64(TT_İNDEKS + hs * 16, açar)
+    __yaz64(TT_İNDEKS + hs * 16 + 8, r)
+    qaytar r
+bitdi
+
+# ---------------- çəkmə ----------------
+# Hərfi istənilən piksel buferinə çəkir (ekran və ya prosesin kətanı)
+funksiya tt_çək(baza, sətir_bayt, hen, hhünd, x, yb, r, rəng)
+    dəyişən w = __oxu64(r)
+    dəyişən h = __oxu64(r + 8)
+    əgər w == 0 və_ya h == 0 onda qaytar boş
+    dəyişən sx = x + __oxu64(r + 16)
+    dəyişən sy = yb + __oxu64(r + 24)
+    dəyişən rr = (rəng >> 16) & 255
+    dəyişən rg = (rəng >> 8) & 255
+    dəyişən rb = rəng & 255
+    dəyişən alfa = r + 40
+    dövr j = 0-dan h - 1-ə qədər
+        dəyişən py = sy + j
+        əgər py >= 0 və py < hhünd onda
+            dəyişən sıra = baza + py * sətir_bayt
+            dövr i = 0-dan w - 1-ə qədər
+                dəyişən a = __oxu8(alfa + j * w + i)
+                əgər a > 0 onda
+                    dəyişən px = sx + i
+                    əgər px >= 0 və px < hen onda
+                        əgər a >= 255 onda
+                            __yaz32(sıra + px * 4, rəng & 0xFFFFFF)
+                        yoxsa
+                            dəyişən alt = __oxu32(sıra + px * 4)
+                            dəyişən t = 255 - a
+                            dəyişən nr = (rr * a + ((alt >> 16) & 255) * t) >> 8
+                            dəyişən ng = (rg * a + ((alt >> 8) & 255) * t) >> 8
+                            dəyişən nb = (rb * a + (alt & 255) * t) >> 8
+                            __yaz32(sıra + px * 4, (nr << 16) | (ng << 8) | nb)
+                        bitdi
+                    bitdi
+                bitdi
+            bitdi
+        bitdi
+    bitdi
+bitdi
+
+# UTF-8 mətni çəkir; yb — əsas xəttin y-i. Sonun x-ini qaytarır.
+funksiya tt_mətn(baza, sətir_bayt, hen, hhünd, x, yb, m, f, ölçü, rəng)
+    dəyişən b = mətn_baytları(m)
+    dəyişən i = 0
+    dəyişən qələm = x * 64
+    nə qədər ki i < uzunluq(b)
+        dəyişən c = b[i]
+        dəyişən kod = c
+        əgər c < 128 onda
+            i += 1
+        yoxsa əgər c >= 0xC0 və c < 0xE0 və i + 1 < uzunluq(b) onda
+            kod = ((c & 0x1F) << 6) | (b[i + 1] & 0x3F)
+            i += 2
+        yoxsa əgər c >= 0xE0 və i + 2 < uzunluq(b) onda
+            kod = ((c & 0x0F) << 12) | ((b[i + 1] & 0x3F) << 6) | (b[i + 2] & 0x3F)
+            i += 3
+        yoxsa
+            i += 1
+            kod = 63
+        bitdi
+        dəyişən r = tt_hərf(f, ölçü, kod)
+        əgər r != 0 onda
+            tt_çək(baza, sətir_bayt, hen, hhünd, (qələm + 32) >> 6, yb, r, rəng)
+            qələm += __oxu64(r + 32)
+        bitdi
+    bitdi
+    qaytar (qələm + 32) >> 6
+bitdi
+
+funksiya tt_en(m, f, ölçü)
+    dəyişən b = mətn_baytları(m)
+    dəyişən i = 0
+    dəyişən qələm = 0
+    nə qədər ki i < uzunluq(b)
+        dəyişən c = b[i]
+        dəyişən kod = c
+        əgər c < 128 onda
+            i += 1
+        yoxsa əgər c >= 0xC0 və c < 0xE0 və i + 1 < uzunluq(b) onda
+            kod = ((c & 0x1F) << 6) | (b[i + 1] & 0x3F)
+            i += 2
+        yoxsa əgər c >= 0xE0 və i + 2 < uzunluq(b) onda
+            kod = ((c & 0x0F) << 12) | ((b[i + 1] & 0x3F) << 6) | (b[i + 2] & 0x3F)
+            i += 3
+        yoxsa
+            i += 1
+            kod = 63
+        bitdi
+        dəyişən r = tt_hərf(f, ölçü, kod)
+        əgər r != 0 onda qələm += __oxu64(r + 32)
+    bitdi
+    qaytar (qələm + 32) >> 6
+bitdi
+
+# Monoşrift xanasında hərfin sol kənarı (mütənasib şriftdə ortalanır)
+funksiya tt_xana_x(x, r)
+    əgər deyil mono_mərkəz onda qaytar x
+    qaytar x + ((AA_EN * 64 - __oxu64(r + 32)) >> 7)
+bitdi
+
+funksiya tt_yuxarı(f, ölçü) => __böl(tm(f, 8) * ölçü, tm(f, 1))
+funksiya tt_aşağı(f, ölçü) => __böl((0 - tm(f, 9)) * ölçü, tm(f, 1))
+
+# ---------------- yükləmə ----------------
+# Diskdən şrift bloku: 0-cı sektor başlıqdır: "SEAFONT1", say, [sürüşmə, ölçü]...
+funksiya tt_yüklə()
+    əgər __disk_oxu(ŞRİFT_SEKTOR, 1, TT_YADDAŞ) < 0 onda qaytar yalan
+    əgər __oxu64(TT_YADDAŞ) != 0x31544E4F46414553 onda qaytar yalan
+    dəyişən say = __oxu32(TT_YADDAŞ + 8)
+    əgər say < 1 onda qaytar yalan
+    dəyişən son = 0
+    dövr i = 0-dan say - 1-ə qədər
+        dəyişən e = __oxu32(TT_YADDAŞ + 12 + i * 8) + __oxu32(TT_YADDAŞ + 16 + i * 8)
+        əgər e > son onda son = e
+    bitdi
+    əgər son > 0x80000 onda qaytar yalan
+    dəyişən sektorlar = __böl(son + 511, 512)
+    dəyişən s = 1
+    nə qədər ki s < sektorlar
+        dəyişən n = sektorlar - s
+        əgər n > 64 onda n = 64
+        əgər __disk_oxu(ŞRİFT_SEKTOR + s, n, TT_YADDAŞ + s * 512) < 0 onda qaytar yalan
+        s += n
+    bitdi
+    əgər deyil tt_font_qur(0, TT_YADDAŞ + __oxu32(TT_YADDAŞ + 12)) onda qaytar yalan
+    əgər say >= 2 onda
+        əgər deyil tt_font_qur(1, TT_YADDAŞ + __oxu32(TT_YADDAŞ + 20)) onda qaytar yalan
+    yoxsa
+        əgər deyil tt_font_qur(1, TT_YADDAŞ + __oxu32(TT_YADDAŞ + 12)) onda qaytar yalan
+        mono_mərkəz = doğru
+    bitdi
+    tt_keşi_sıfırla()
+    tt_var = doğru
+    # ölçülər: monoşriftin xanası və sətir qutusu
+    dəyişən r = tt_hərf(MONO_ŞRİFT, MONO_ÖLÇÜ, 77)
+    əgər mono_mərkəz onda r = tt_hərf(MONO_ŞRİFT, MONO_ÖLÇÜ, 48)
+    AA_EN = (__oxu64(r + 32) + 32) >> 6
+    AA_HÜND = 22
+    dəyişən mh = tt_yuxarı(MONO_ŞRİFT, MONO_ÖLÇÜ) + tt_aşağı(MONO_ŞRİFT, MONO_ÖLÇÜ)
+    mono_bx = __böl(AA_HÜND - mh, 2) + tt_yuxarı(MONO_ŞRİFT, MONO_ÖLÇÜ)
+    dəyişən uh = tt_yuxarı(UI_ŞRİFT, UI_ÖLÇÜ) + tt_aşağı(UI_ŞRİFT, UI_ÖLÇÜ)
+    ui_bx = __böl(AA_HÜND - uh, 2) + tt_yuxarı(UI_ŞRİFT, UI_ÖLÇÜ)
+    qaytar doğru
+bitdi

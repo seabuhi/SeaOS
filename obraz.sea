@@ -12,6 +12,7 @@
 #     49..         çəkirdək (Sea kompilyatoru və VM də içindədir)
 #     8192..       SeaFS (4 MB)
 #     16384..      paket anbarı
+#     20480..      şriftlər (TrueType: Geist, Geist Mono — SIL OFL 1.1)
 # ===============================================================
 yüklə "yukleyici"
 yüklə "anbar"
@@ -19,6 +20,43 @@ yüklə "anbar"
 SEAFS_SEKTOR = 8192                       # 4 MB: çəkirdək 2 MB-a qədər böyüyə bilər
 PAKET_SEKTOR = 16384                      # 8 MB
 DİSK_SEKTOR = 24576                       # 12 MB
+ŞRİFT_SEKTOR = 20480                      # 10 MB
+ŞRİFTLƏR = ["seaos/sriftler/Geist-Regular.ttf", "seaos/sriftler/GeistMono-Regular.ttf"]   # 0 interfeys, 1 monoşrift
+
+funksiya söz32(l, v)
+    l.əlavə_et(v & 255)
+    l.əlavə_et((v >> 8) & 255)
+    l.əlavə_et((v >> 16) & 255)
+    l.əlavə_et((v >> 24) & 255)
+bitdi
+
+# Şrift bloku: 0-cı sektor başlıq ("SEAFONT1", say, [sürüşmə, ölçü]...), sonra fayllar
+funksiya şrift_bloku()
+    dəyişən fayllar = []
+    hər yol içində ŞRİFTLƏR
+        fayllar.əlavə_et(mətn_baytları(fayl_oxu(yol)))
+    bitdi
+    dəyişən baş = mətn_baytları("SEAFONT1")
+    söz32(baş, uzunluq(fayllar))
+    dəyişən yer = 512
+    hər f içində fayllar
+        söz32(baş, yer)
+        söz32(baş, uzunluq(f))
+        yer += böl_yuxarı(uzunluq(f), 512) * 512
+    bitdi
+    nə qədər ki uzunluq(baş) < 512
+        baş.əlavə_et(0)
+    bitdi
+    hər f içində fayllar
+        hər x içində f
+            baş.əlavə_et(x)
+        bitdi
+        nə qədər ki uzunluq(baş) % 512 != 0
+            baş.əlavə_et(0)
+        bitdi
+    bitdi
+    qaytar baş
+bitdi
 
 funksiya böl_yuxarı(a, b) => aşağı_yuvarla((a + b - 1) / b)
 
@@ -76,6 +114,11 @@ funksiya obraz_qur(çəkirdək, qrafika, yol)
     dəyişən anbar = anbar_qur("seaos/paketler")
     fayl_əlavə(yol, anbar)
     var_bayt += uzunluq(anbar)
+    var_bayt = obraz_doldur(yol, var_bayt, ŞRİFT_SEKTOR * 512)
+    dəyişən şb = şrift_bloku()
+    fayl_əlavə(yol, şb)
+    var_bayt += uzunluq(şb)
+    çap et "  şriftlər : ${uzunluq(şb)} bayt"
     var_bayt = obraz_doldur(yol, var_bayt, DİSK_SEKTOR * 512)
     qaytar var_bayt
 bitdi

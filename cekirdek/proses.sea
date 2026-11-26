@@ -1,0 +1,529 @@
+# ===============================================================
+#  SeaOS prosesləri — eyni anda işləyən Sea proqramları
+#
+#  Hər proses öz Sea VM vəziyyətinə (stek, çərçivələr, qloballar)
+#  və öz pəncərəsinə malikdir. Planlayıcı növbə ilə hər prosesə
+#  "kvant" verir: VM dövrün geri keçidlərini sayır və kvant bitəndə
+#  proqramı ən üst səviyyədə təhlükəsiz nöqtədə dayandırır. Sonra
+#  başqa prosesin vəziyyəti yüklənir. gözlə() və kadr() prosesi
+#  vaxtından əvvəl yuxuya verir — prosessor boşa fırlanmır.
+#
+#  Pəncərə (növ 5) bir "kətandır": xam yaddaşda piksel buferi.
+#  çap et mətni kətana terminal kimi yazır, fon/düzbucaq/dairə/xətt/
+#  yazı/piksel isə üstündə çəkir. Kvantdan sonra kətan ekrana köçürülür.
+#
+#  Pəncərənin əlavə sahələri (eq): 0 pid, 1 kursor sütunu,
+#  2 kursor sətri, 3 kətanın eni, 4 kətanın hündürlüyü, 6 mətn rəngi
+# ===============================================================
+
+KƏTAN_BAZA = 0x20000000
+KƏTAN_ADDIM = 0x800000
+PROSES_KVANT = 2000
+PR_KLAV_MAKS = 64
+
+pr_vəz = []
+pr_ad = []
+pr_pən = []
+pr_oyan = []
+pr_canlı = []
+pr_klav = []
+pr_növbə = 0
+çıxış_pən = -1
+əsas_yuva = -1                  # qabığın (ön planın) VM vəziyyətinin yuvası
+boş_yuvalar = []                # bitmiş proseslərin təkrar işlədiləcək yuvaları
+
+# Cari VM vəziyyətini "əsas" yuvaya saxlayır
+funksiya əsas_saxla()
+    əgər əsas_yuva < 0 onda əsas_yuva = vm_vəziyyət_al() yoxsa vm_vəziyyət_yaz(əsas_yuva)
+bitdi
+
+# ---------------- kətan ----------------
+funksiya kt_baza(i) => KƏTAN_BAZA + i * KƏTAN_ADDIM
+
+funksiya kt_doldur(i, x, y, en, hünd, rəng)
+    dəyişən W = eq(i, 3)
+    dəyişən H = eq(i, 4)
+    dəyişən x0 = x
+    dəyişən y0 = y
+    dəyişən x1 = x + en
+    dəyişən y1 = y + hünd
+    əgər x0 < 0 onda x0 = 0
+    əgər y0 < 0 onda y0 = 0
+    əgər x1 > W onda x1 = W
+    əgər y1 > H onda y1 = H
+    əgər x0 >= x1 və_ya y0 >= y1 onda qaytar boş
+    dəyişən b = kt_baza(i)
+    dəyişən r = rəng & 0xFFFFFF
+    dövr yy = y0-dan y1 - 1-ə qədər
+        dəyişən sıra = b + yy * W * 4
+        dövr xx = x0-dan x1 - 1-ə qədər
+            __yaz32(sıra + xx * 4, r)
+        bitdi
+    bitdi
+bitdi
+
+funksiya kt_piksel(i, x, y, rəng)
+    əgər x < 0 və_ya y < 0 və_ya x >= eq(i, 3) və_ya y >= eq(i, 4) onda qaytar boş
+    __yaz32(kt_baza(i) + (y * eq(i, 3) + x) * 4, rəng & 0xFFFFFF)
+bitdi
+
+funksiya kt_dairə(i, cx, cy, r, rəng)
+    əgər r <= 0 onda qaytar boş
+    dövr dy = 0 - r-dən r-ə qədər
+        dəyişən dx = qr_kök(r * r - dy * dy)
+        kt_doldur(i, cx - dx, cy + dy, dx * 2 + 1, 1, rəng)
+    bitdi
+bitdi
+
+funksiya kt_xətt(i, x1, y1, x2, y2, rəng)
+    dəyişən dx = x2 - x1
+    dəyişən dy = y2 - y1
+    əgər dx < 0 onda dx = 0 - dx
+    əgər dy < 0 onda dy = 0 - dy
+    dəyişən sx = 1
+    əgər x1 > x2 onda sx = -1
+    dəyişən sy = 1
+    əgər y1 > y2 onda sy = -1
+    dəyişən səhv = dx - dy
+    dəyişən x = x1
+    dəyişən y = y1
+    dəyişən addım = 0
+    nə qədər ki addım < 10000
+        kt_piksel(i, x, y, rəng)
+        əgər x == x2 və y == y2 onda dayan
+        dəyişən e2 = səhv * 2
+        əgər e2 > 0 - dy onda
+            səhv -= dy
+            x += sx
+        bitdi
+        əgər e2 < dx onda
+            səhv += dx
+            y += sy
+        bitdi
+        addım += 1
+    bitdi
+bitdi
+
+# Hamarlanmış hərf: fon >= 0 olsa xananı doldurur, yoxsa kətanla qarışdırır
+funksiya kt_hərf(i, x, y, kod, rəng, fon)
+    əgər tt_var onda
+        əgər fon >= 0 onda kt_doldur(i, x, y, AA_EN, AA_HÜND, fon)
+        əgər kod == 32 onda qaytar boş
+        dəyişən tr = tt_hərf(MONO_ŞRİFT, MONO_ÖLÇÜ, kod)
+        əgər tr != 0 onda tt_çək(kt_baza(i), eq(i, 3) * 4, eq(i, 3), eq(i, 4), tt_xana_x(x, tr), y + mono_bx, tr, rəng)
+        qaytar boş
+    bitdi
+    dəyişən W = eq(i, 3)
+    dəyişən H = eq(i, 4)
+    əgər x <= 0 - AA_EN və_ya x >= W və_ya y <= 0 - AA_HÜND və_ya y >= H onda qaytar boş
+    dəyişən yer = aa_yeri(kod)
+    dəyişən b = kt_baza(i)
+    dəyişən rr = (rəng >> 16) & 255
+    dəyişən rg = (rəng >> 8) & 255
+    dəyişən rb = rəng & 255
+    dövr r = 0-dan AA_HÜND - 1-ə qədər
+        dəyişən py2 = y + r
+        əgər py2 >= 0 və py2 < H onda
+            dəyişən sıra = b + py2 * W * 4
+            dövr c = 0-dan AA_EN - 1-ə qədər
+                dəyişən px2 = x + c
+                əgər px2 >= 0 və px2 < W onda
+                    dəyişən a = __oxu8(yer + r * AA_EN + c)
+                    dəyişən alt = fon
+                    əgər fon < 0 onda alt = __oxu32(sıra + px2 * 4)
+                    əgər a == 0 onda
+                        əgər fon >= 0 onda __yaz32(sıra + px2 * 4, fon)
+                    yoxsa
+                        dəyişən t = 255 - a
+                        dəyişən nr = (rr * a + ((alt >> 16) & 255) * t) >> 8
+                        dəyişən ng = (rg * a + ((alt >> 8) & 255) * t) >> 8
+                        dəyişən nb = (rb * a + (alt & 255) * t) >> 8
+                        __yaz32(sıra + px2 * 4, (nr << 16) | (ng << 8) | nb)
+                    bitdi
+                bitdi
+            bitdi
+        bitdi
+    bitdi
+bitdi
+
+funksiya kt_mətn(i, x, y, m, rəng)
+    əgər tt_var onda
+        tt_mətn(kt_baza(i), eq(i, 3) * 4, eq(i, 3), eq(i, 4), x, y + ui_bx, m, UI_ŞRİFT, UI_ÖLÇÜ, rəng)
+        qaytar boş
+    bitdi
+    dəyişən b = mətn_baytları(m)
+    dəyişən k = 0
+    dəyişən cx = x
+    nə qədər ki k < uzunluq(b)
+        dəyişən c = b[k]
+        dəyişən kod = c
+        əgər c < 128 onda
+            k += 1
+        yoxsa əgər c >= 0xC0 və c < 0xE0 və k + 1 < uzunluq(b) onda
+            kod = ((c & 0x1F) << 6) | (b[k + 1] & 0x3F)
+            k += 2
+        yoxsa əgər c >= 0xE0 və k + 2 < uzunluq(b) onda
+            kod = ((c & 0x0F) << 12) | ((b[k + 1] & 0x3F) << 6) | (b[k + 2] & 0x3F)
+            k += 3
+        yoxsa
+            kod = 63
+            k += 1
+        bitdi
+        əgər kod != 32 onda kt_hərf(i, cx, y, kod, rəng, -1)
+        cx += AA_EN
+    bitdi
+bitdi
+
+# Mətn rejimi: kətan terminal kimi
+funksiya kt_sürüşdür(i)
+    dəyişən W = eq(i, 3)
+    dəyişən H = eq(i, 4)
+    dəyişən b = kt_baza(i)
+    dəyişən söz = __böl(W, 2)
+    dövr y = 0-dan H - AA_HÜND - 1-ə qədər
+        dəyişən h = b + y * W * 4
+        dəyişən m = b + (y + AA_HÜND) * W * 4
+        dövr k = 0-dan söz - 1-ə qədər
+            __yaz64(h + k * 8, __oxu64(m + k * 8))
+        bitdi
+    bitdi
+    kt_doldur(i, 0, H - AA_HÜND, W, AA_HÜND, R_PƏNCƏRƏ)
+bitdi
+
+funksiya kt_simvol(i, kod)
+    dəyişən sütunlar = __böl(eq(i, 3) - 20, AA_EN)
+    dəyişən sətirlər = __böl(eq(i, 4) - 12, AA_HÜND)
+    dəyişən c = eq(i, 1)
+    dəyişən r = eq(i, 2)
+    əgər kod == 10 onda
+        c = 0
+        r += 1
+    yoxsa əgər kod == 13 onda
+        c = 0
+    yoxsa əgər kod == 9 onda
+        c += 4 - __qalıq(c, 4)
+    yoxsa əgər kod == 8 onda
+        əgər c > 0 onda c -= 1
+    yoxsa
+        nə qədər ki r >= sətirlər
+            kt_sürüşdür(i)
+            r -= 1
+        bitdi
+        kt_hərf(i, 10 + c * AA_EN, 6 + r * AA_HÜND, kod, eq(i, 6), R_PƏNCƏRƏ)
+        c += 1
+    bitdi
+    əgər c >= sütunlar onda
+        c = 0
+        r += 1
+    bitdi
+    nə qədər ki r >= sətirlər
+        kt_sürüşdür(i)
+        r -= 1
+    bitdi
+    eqoy(i, 1, c)
+    eqoy(i, 2, r)
+bitdi
+
+funksiya kt_yaz(i, m, rəng)
+    dəyişən köhnə = eq(i, 6)
+    eqoy(i, 6, rəng)
+    dəyişən b = mətn_baytları(m)
+    dəyişən k = 0
+    nə qədər ki k < uzunluq(b)
+        dəyişən c = b[k]
+        dəyişən kod = c
+        əgər c < 128 onda
+            k += 1
+        yoxsa əgər c >= 0xC0 və c < 0xE0 və k + 1 < uzunluq(b) onda
+            kod = ((c & 0x1F) << 6) | (b[k + 1] & 0x3F)
+            k += 2
+        yoxsa əgər c >= 0xE0 və k + 2 < uzunluq(b) onda
+            kod = ((c & 0x0F) << 12) | ((b[k + 1] & 0x3F) << 6) | (b[k + 2] & 0x3F)
+            k += 3
+        yoxsa
+            kod = 63
+            k += 1
+        bitdi
+        kt_simvol(i, kod)
+    bitdi
+    eqoy(i, 6, köhnə)
+bitdi
+
+# Kətanın ekrandakı yeri (pəncərənin məzmun sahəsi)
+funksiya kt_ekran_x(i) => px(i) + 1
+funksiya kt_ekran_y(i) => py(i) + BAŞLIQ_HÜND
+
+# Kətanı framebuffer-ə köçürür (pəncərəni çəkəndə)
+funksiya kt_köçür(i)
+    dəyişən W = eq(i, 3)
+    dəyişən H = eq(i, 4)
+    dəyişən ex = kt_ekran_x(i)
+    dəyişən ey = kt_ekran_y(i)
+    dəyişən x0 = 0
+    əgər ex < 0 onda x0 = 0 - ex
+    dəyişən x1 = W
+    əgər ex + x1 > qr_en onda x1 = qr_en - ex
+    əgər x0 >= x1 onda qaytar boş
+    dəyişən b = kt_baza(i)
+    dövr y = 0-dan H - 1-ə qədər
+        dəyişən sy = ey + y
+        əgər sy >= 0 və sy < qr_hünd onda
+            dəyişən h = qr_fb + sy * qr_sətir + ex * 4
+            dəyişən m = b + y * W * 4
+            dəyişən xx = x0
+            nə qədər ki xx + 1 < x1
+                __yaz64(h + xx * 4, __oxu64(m + xx * 4))
+                xx += 2
+            bitdi
+            əgər xx < x1 onda __yaz32(h + xx * 4, __oxu32(m + xx * 4))
+        bitdi
+    bitdi
+bitdi
+
+# Kvantdan sonra: pəncərə görünürsə və üstü örtülü deyilsə kətanı ekrana ver
+funksiya kt_göstər(i)
+    əgər deyil pəncərə_görünür(i) və_ya menyu_açıq onda qaytar boş
+    əgər üstü_örtülüdür(i) onda qaytar boş
+    əgər py(i) + ph(i) > dok_y() - 14 onda
+        ekran_yenilə()
+        qaytar boş
+    bitdi
+    sıçan_sil()
+    sıçan_kilid = doğru
+    kt_köçür(i)
+    sıçan_kilid = yalan
+    sıçan_çək()
+bitdi
+
+# Çəkmə əmrini kətanda icra edir: "603|x|y|en|hünd|rəng"
+funksiya kt_əmr(i, m)
+    dəyişən h = m.böl("|")
+    dəyişən say = uzunluq(h)
+    dəyişən no = mətn_ədəd(h[0])
+    dəyişən a1 = 0
+    dəyişən a2 = 0
+    dəyişən a3 = 0
+    dəyişən a4 = 0
+    dəyişən a5 = 0
+    əgər say > 1 onda a1 = mətn_ədəd(h[1])
+    əgər say > 2 onda a2 = mətn_ədəd(h[2])
+    əgər say > 3 onda a3 = mətn_ədəd(h[3])
+    əgər say > 4 və no != 606 onda a4 = mətn_ədəd(h[4])
+    əgər say > 5 onda a5 = mətn_ədəd(h[5])
+    əgər no == 602 və say >= 2 onda
+        kt_doldur(i, 0, 0, eq(i, 3), eq(i, 4), a1)
+        eqoy(i, 1, 0)
+        eqoy(i, 2, 0)
+    yoxsa əgər no == 603 və say >= 6 onda
+        kt_doldur(i, a1, a2, a3, a4, a5)
+    yoxsa əgər no == 604 və say >= 5 onda
+        kt_dairə(i, a1, a2, a3, a4)
+    yoxsa əgər no == 605 və say >= 6 onda
+        kt_xətt(i, a1, a2, a3, a4, a5)
+    yoxsa əgər no == 606 və say >= 5 onda
+        dəyişən t = h[4]
+        dövr k = 5-dən say - 1-ə qədər
+            t += "|" + h[k]
+        bitdi
+        kt_mətn(i, a1, a2, t, a3 & 0xFFFFFF)
+    yoxsa əgər no == 613 və say >= 4 onda
+        kt_piksel(i, a1, a2, a3)
+    bitdi
+bitdi
+
+# ---------------- proses cədvəli ----------------
+funksiya proses_pəncərəsi(ad)
+    dəyişən say = pən_say
+    dəyişən en = 700
+    dəyişən hünd = 540
+    dəyişən x = 120 + (say & 3) * 60
+    dəyişən y = 100 + (say & 3) * 30
+    əgər y + hünd > qr_hünd - TAPAQ_HÜND - 30 onda hünd = qr_hünd - TAPAQ_HÜND - 30 - y
+    dəyişən i = pəncərə_yarat(5, yol_adı(ad), x, y, en, hünd, ad)
+    əgər i < 0 onda qaytar -1
+    eləvə_sıfırla(i)
+    eqoy(i, 3, en - 2)
+    eqoy(i, 4, hünd - BAŞLIQ_HÜND - KÜNC)
+    eqoy(i, 6, R_MƏTN)
+    kt_doldur(i, 0, 0, eq(i, 3), eq(i, 4), R_PƏNCƏRƏ)
+    qaytar i
+bitdi
+
+# Mənbədən yeni proses yaradır; pid qaytarır (-1: alınmadı)
+funksiya proses_başlat(mənbə, ad)
+    əgər deyil qr_var onda qaytar -1
+    sea_hazırla()
+    dəyişən pən = proses_pəncərəsi(ad)
+    əgər pən < 0 onda qaytar -1
+    __os_boşalt()
+    əsas_saxla()
+    vm_proses_rejimi = doğru
+    vm_təzə()
+    əsas_qovluq = qovluğu(ad)
+    çıxış_pən = pən
+    dəyişən uğur = doğru
+    cəhd et
+        dəyişən fk = mənbəni_kompilyasiya_et(mənbə, ad, yalan)
+        modullar[ad] = doğru
+        vm_başlanğıc_qur(fk)
+    tut e
+        uğur = yalan
+    bitdi
+    __os_boşalt()
+    dəyişən yeni = -1
+    əgər uzunluq(boş_yuvalar) > 0 onda
+        yeni = boş_yuvalar[uzunluq(boş_yuvalar) - 1]
+        boş_yuvalar = boş_yuvalar.kəs(0, uzunluq(boş_yuvalar) - 1)
+        vm_vəziyyət_yaz(yeni)
+    yoxsa
+        yeni = vm_vəziyyət_al()
+    bitdi
+    çıxış_pən = -1
+    vm_proses_rejimi = yalan
+    vm_vəziyyət_qoy(əsas_yuva)
+    dəyişən pid = uzunluq(pr_ad)
+    pr_vəz.əlavə_et(yeni)
+    pr_ad.əlavə_et(ad)
+    pr_pən.əlavə_et(pən)
+    pr_oyan.əlavə_et(0)
+    pr_klav.əlavə_et([])
+    əgər uğur onda pr_canlı.əlavə_et(1) yoxsa pr_canlı.əlavə_et(0)
+    eqoy(pən, 0, pid)
+    əgər deyil uğur onda
+        kt_yaz(pən, "\n--- kompilyasiya alınmadı ---\n", R_QIRMIZI)
+        p_başlıq[pən] = yol_adı(ad) + " (xəta)"
+    bitdi
+    ekran_yenilə()
+    qaytar pid
+bitdi
+
+funksiya proses_bitir(p, mesaj, rəng)
+    əgər pr_canlı[p] == 0 onda qaytar boş
+    pr_canlı[p] = 0
+    boş_yuvalar.əlavə_et(pr_vəz[p])
+    dəyişən pən = pr_pən[p]
+    əgər pcanlı(pən) == 1 və pnöv(pən) == 5 və eq(pən, 0) == p onda
+        əgər mesaj != "" onda kt_yaz(pən, mesaj, rəng)
+        p_başlıq[pən] = yol_adı(pr_ad[p]) + " (bitdi)"
+    bitdi
+bitdi
+
+# Bir prosesə bir kvant verir
+funksiya proses_işlət(p)
+    dəyişən pən = pr_pən[p]
+    əsas_saxla()
+    vm_vəziyyət_qoy(pr_vəz[p])
+    vm_proses_rejimi = doğru
+    vm_fasilə_istə = yalan
+    vm_fasilə_ms = 0
+    vm_çıxış_istə = yalan
+    vm_os_növbə = []
+    vm_os_klavişlər = pr_klav[p]
+    vm_os_en = eq(pən, 3)
+    vm_os_hünd = eq(pən, 4)
+    vm_os_sx = -1
+    vm_os_sy = -1
+    vm_os_sb = 0
+    dəyişən kx = kt_ekran_x(pən)
+    dəyişən ky = kt_ekran_y(pən)
+    əgər pən == fokus və sahədədir(sıçan_x, sıçan_y, kx, ky, eq(pən, 3), eq(pən, 4)) onda
+        vm_os_sx = sıçan_x - kx
+        vm_os_sy = sıçan_y - ky
+        əgər sıçan_sol onda vm_os_sb = 1
+    bitdi
+    __os_boşalt()
+    çıxış_pən = pən
+    vm_büdcə = PROSES_KVANT
+    dəyişən bitib = yalan
+    dəyişən xəta = yalan
+    cəhd et
+        icra(0)
+        əgər fsay == 0 onda bitib = doğru
+    tut e
+        eqoy(pən, 6, R_QIRMIZI)
+        xəta_bildir(e)
+        eqoy(pən, 6, R_MƏTN)
+        bitib = doğru
+        xəta = doğru
+    bitdi
+    vm_büdcə = -1
+    __os_boşalt()
+    əgər vm_çıxış_istə onda bitib = doğru
+    hər m içində vm_os_növbə
+        kt_əmr(pən, m)
+    bitdi
+    vm_os_növbə = []
+    pr_klav[p] = vm_os_klavişlər
+    vm_vəziyyət_yaz(pr_vəz[p])
+    çıxış_pən = -1
+    vm_proses_rejimi = yalan
+    vm_fasilə_istə = yalan
+    vm_vəziyyət_qoy(əsas_yuva)
+    əgər vm_fasilə_ms > 0 onda pr_oyan[p] = tiklər() + __böl(vm_fasilə_ms + 9, 10)
+    əgər bitib onda
+        əgər xəta onda proses_bitir(p, "--- proses xəta ilə dayandı ---\n", R_QIRMIZI) yoxsa proses_bitir(p, "\n--- proses bitdi ---\n", R_MƏTN_SÖNÜK)
+        ekran_yenilə()
+    yoxsa
+        kt_göstər(pən)
+    bitdi
+bitdi
+
+# Planlayıcı: növbəti hazır prosesə kvant verir. Heç biri hazır deyilsə yalan.
+funksiya planlayıcı_addım()
+    dəyişən say = uzunluq(pr_ad)
+    əgər say == 0 onda qaytar yalan
+    dəyişən t = tiklər()
+    dövr k = 1-dən say-a qədər
+        pr_növbə = __qalıq(pr_növbə + 1, say)
+        dəyişən p = pr_növbə
+        əgər pr_canlı[p] == 1 və pr_oyan[p] <= t onda
+            proses_işlət(p)
+            qaytar doğru
+        bitdi
+    bitdi
+    qaytar yalan
+bitdi
+
+funksiya canlı_proses_sayı()
+    dəyişən n = 0
+    hər c içində pr_canlı
+        əgər c == 1 onda n += 1
+    bitdi
+    qaytar n
+bitdi
+
+# Pəncərəyə basılan düymə prosesin növbəsinə düşür
+funksiya proses_klaviş(i, c)
+    əgər c == 23 onda
+        pəncərə_bağla(i)
+        ekran_yenilə()
+        qaytar boş
+    bitdi
+    dəyişən p = eq(i, 0)
+    əgər p < 0 və_ya p >= uzunluq(pr_ad) onda qaytar boş
+    əgər pr_canlı[p] == 0 onda qaytar boş
+    dəyişən l = pr_klav[p]
+    əgər uzunluq(l) < PR_KLAV_MAKS onda l.əlavə_et(c)
+    pr_klav[p] = l
+bitdi
+
+# Pəncərə bağlananda proses də dayanır
+funksiya proses_pəncərəsi_bağlandı(i)
+    dəyişən p = eq(i, 0)
+    əgər p >= 0 və p < uzunluq(pr_ad) və pr_pən[p] == i onda proses_bitir(p, "", R_MƏTN)
+bitdi
+
+# SeaFS-dəki faylı proses kimi başladır: pid və ya mənfi xəta kodu
+funksiya proses_fayldan(yol)
+    əgər deyil fs_var onda qaytar -3
+    dəyişən ino = sf_tap(yol, cari_qovluq)
+    əgər ino == 0 onda qaytar -4
+    dəyişən nd = sf_inode_oxu(ino)
+    əgər nd[İ_NÖV] != 1 onda qaytar -4
+    dəyişən tam = yol
+    əgər deyil yol.başlayır("/") onda
+        dəyişən q = sf_yol_mətni(cari_qovluq)
+        əgər q == "/" onda tam = "/" + yol yoxsa tam = q + "/" + yol
+    bitdi
+    qaytar proses_başlat(sf_fayl_mətni(nd), tam)
+bitdi

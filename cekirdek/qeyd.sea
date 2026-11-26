@@ -101,6 +101,10 @@ funksiya klaviş_ötür(c)
         fm_klaviş(fokus, c)
         qaytar doğru
     bitdi
+    əgər n == 5 onda
+        proses_klaviş(fokus, c)
+        qaytar doğru
+    bitdi
     qaytar yalan
 bitdi
 
@@ -356,12 +360,14 @@ funksiya red_klaviş(i, c)
     əgər c == 19 onda
         red_saxla(i)
     yoxsa əgər c == 18 onda
-        # Ctrl+R: saxla və qabıqda işlət
+        # Ctrl+R: saxla və öz pəncərəsində proses kimi işə sal
         əgər red_saxla(i) onda
             əgər red_sea_mi(p_mətn[i]) onda
-                pəncərə_göstər_i(0)
-                ekran_yenilə()
-                giriş_əlavə("işlət " + p_mətn[i] + "\n")
+                əgər proses_fayldan(p_mətn[i]) < 0 onda
+                    red_xəbər = "Proses başlamadı"
+                    red_xəbər_pən = i
+                    məzmun_yenilə(i)
+                bitdi
                 qaytar boş
             yoxsa
                 red_xəbər = "Yalnız .sea faylları işlədilir"
@@ -522,7 +528,7 @@ funksiya red_çək(i)
             dəyişən nm = "${nömrə + 1}"
             dəyişən nr = R_ŞƏRH
             əgər nömrə == ks onda nr = R_MƏTN_SÖNÜK
-            qr_mətn_aa(gx + RED_GUTTER - 6 - mətnin_hərfləri(nm) * AA_EN, y, nm, nr, R_GUTTER)
+            qr_mətn_aa(gx + RED_GUTTER - 6 - qr_mətn_eni_aa(nm), y, nm, nr, R_GUTTER)
             red_rənglə(i, yer, son, sea)
             dövr c = 0-dan sütunlar - 1-ə qədər
                 dəyişən k = yer + sol + c
@@ -551,11 +557,11 @@ funksiya red_çək(i)
     qr_mətn_aa(px(i) + 18, ty2, sol_m, R_MƏTN, R_STATUS)
     dəyişən orta = "Sətir ${ks + 1}, Sütun ${kc + 1}"
     əgər red_xəbər_pən == i və red_xəbər != "" onda orta = red_xəbər
-    dəyişən ox = px(i) + 18 + (mətnin_hərfləri(sol_m) + 4) * AA_EN
+    dəyişən ox = px(i) + 18 + qr_mətn_eni_aa(sol_m) + 4 * AA_EN
     qr_mətn_aa(ox, ty2, orta, R_YAŞIL, R_STATUS)
     dəyişən ipucu = "^S saxla"
     əgər sea onda ipucu = "^S saxla  ^R işlət"
-    qr_mətn_aa(px(i) + pen(i) - 18 - mətnin_hərfləri(ipucu) * AA_EN, ty2, ipucu, R_MƏTN_SÖNÜK, R_STATUS)
+    qr_mətn_aa(px(i) + pen(i) - 18 - qr_mətn_eni_aa(ipucu), ty2, ipucu, R_MƏTN_SÖNÜK, R_STATUS)
     əgər red_xəbər_pən == i onda
         red_xəbər = ""
         red_xəbər_pən = -1
@@ -607,7 +613,9 @@ funksiya fm_aç_pəncərə()
     dəyişən say = pən_say
     dəyişən x = __böl(qr_en * 52, 100) + (say & 3) * 30
     dəyişən y = 110 + (say & 3) * 30
-    dəyişən i = pəncərə_yarat(3, "Fayllar", x, y, 560, 620, "")
+    dəyişən hünd = 620
+    əgər y + hünd > qr_hünd - TAPAQ_HÜND - 30 onda hünd = qr_hünd - TAPAQ_HÜND - 30 - y
+    dəyişən i = pəncərə_yarat(3, "Fayllar", x, y, 560, hünd, "")
     əgər i < 0 onda qaytar -1
     eləvə_sıfırla(i)
     eqoy(i, 0, cari_qovluq)
@@ -682,7 +690,7 @@ funksiya fm_çək(i)
         əgər deyil qovluqdur onda
             dəyişən öm = "${ölçü} b"
             əgər ölçü >= 1024 onda öm = "${__böl(ölçü, 1024)} KB"
-            qr_mətn_aa(x + en - 14 - mətnin_hərfləri(öm) * AA_EN, ty, öm, R_MƏTN_SÖNÜK, -1)
+            qr_mətn_aa(x + en - 14 - qr_mətn_eni_aa(öm), ty, öm, R_MƏTN_SÖNÜK, -1)
         bitdi
     bitdi
     # ipucu

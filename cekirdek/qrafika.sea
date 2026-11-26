@@ -273,18 +273,62 @@ funksiya qr_kölgə(x, y, en, hünd, r, qat)
     bitdi
 bitdi
 
-# ---------------- hamarlanmış mətn ----------------
+# ---------------- mətn: TrueType mühərriki (tt.sea) ----------------
+# Monoşrift xanası (terminal, redaktor): AA_EN × AA_HÜND
 funksiya qr_hərf_aa(x, y, kod, rəng, fon)
-    əgər x <= 0 - AA_EN və_ya x >= qr_en və_ya y <= 0 - AA_HÜND və_ya y >= qr_hünd onda qaytar boş
+    əgər deyil tt_var onda
+        qr_hərf_aa_köhnə(x, y, kod, rəng, fon)
+        qaytar boş
+    bitdi
+    əgər fon >= 0 onda qr_doldur(x, y, AA_EN, AA_HÜND, fon)
+    əgər kod == 32 onda qaytar boş
+    dəyişən r = tt_hərf(MONO_ŞRİFT, MONO_ÖLÇÜ, kod)
+    əgər r != 0 onda tt_çək(qr_fb, qr_sətir, qr_en, qr_hünd, tt_xana_x(x, r), y + mono_bx, r, rəng)
+bitdi
+
+# İnterfeys mətni (mütənasib şrift); y — AA_HÜND hündürlüklü qutunun yuxarısı
+funksiya qr_mətn_aa(x, y, m, rəng, fon)
+    əgər deyil tt_var onda qaytar qr_mətn_aa_köhnə(x, y, m, rəng, fon)
+    əgər fon >= 0 onda qr_doldur(x, y, tt_en(m, UI_ŞRİFT, UI_ÖLÇÜ), AA_HÜND, fon)
+    qaytar tt_mətn(qr_fb, qr_sətir, qr_en, qr_hünd, x, y + ui_bx, m, UI_ŞRİFT, UI_ÖLÇÜ, rəng)
+bitdi
+
+funksiya qr_mətn_eni_aa(m)
+    əgər deyil tt_var onda qaytar qr_mətn_eni_aa_köhnə(m)
+    qaytar tt_en(m, UI_ŞRİFT, UI_ÖLÇÜ)
+bitdi
+
+# İstənilən ölçüdə interfeys mətni (başlıqlar, nişan adları)
+funksiya qr_yazı(x, y, m, ölçü, rəng)
+    əgər deyil tt_var onda qaytar qr_mətn_aa_köhnə(x, y, m, rəng, -1)
+    qaytar tt_mətn(qr_fb, qr_sətir, qr_en, qr_hünd, x, y + tt_yuxarı(UI_ŞRİFT, ölçü), m, UI_ŞRİFT, ölçü, rəng)
+bitdi
+
+funksiya qr_yazı_eni(m, ölçü)
+    əgər deyil tt_var onda qaytar qr_mətn_eni_aa_köhnə(m)
+    qaytar tt_en(m, UI_ŞRİFT, ölçü)
+bitdi
+
+funksiya qr_mətn_nəhəng(x, y, m, rəng, ölçü)
+    əgər deyil tt_var onda
+        qr_mətn_nəhəng_köhnə(x, y, m, rəng, ölçü)
+        qaytar boş
+    bitdi
+    qr_yazı(x, y, m, 28 * ölçü, rəng)
+bitdi
+
+# ---------------- hamarlanmış mətn ----------------
+funksiya qr_hərf_aa_köhnə(x, y, kod, rəng, fon)
+    əgər x <= 0 - ATL_EN və_ya x >= qr_en və_ya y <= 0 - ATL_HÜND və_ya y >= qr_hünd onda qaytar boş
     dəyişən yer = aa_yeri(kod)
-    dövr r = 0-dan AA_HÜND - 1-ə qədər
+    dövr r = 0-dan ATL_HÜND - 1-ə qədər
         dəyişən py = y + r
         əgər py >= 0 və py < qr_hünd onda
             dəyişən sıra = qr_fb + py * qr_sətir
-            dövr c = 0-dan AA_EN - 1-ə qədər
+            dövr c = 0-dan ATL_EN - 1-ə qədər
                 dəyişən px = x + c
                 əgər px >= 0 və px < qr_en onda
-                    dəyişən a = __oxu8(yer + r * AA_EN + c)
+                    dəyişən a = __oxu8(yer + r * ATL_EN + c)
                     əgər fon >= 0 onda
                         əgər a == 0 onda
                             __yaz32(sıra + px * 4, fon)
@@ -307,7 +351,7 @@ funksiya qr_hərf_aa(x, y, kod, rəng, fon)
 bitdi
 
 # UTF-8 mətni hamarlanmış şriftlə çəkir
-funksiya qr_mətn_aa(x, y, m, rəng, fon)
+funksiya qr_mətn_aa_köhnə(x, y, m, rəng, fon)
     dəyişən b = mətn_baytları(m)
     dəyişən i = 0
     dəyişən cx = x
@@ -326,23 +370,23 @@ funksiya qr_mətn_aa(x, y, m, rəng, fon)
             i += 1
             kod = 63
         bitdi
-        qr_hərf_aa(cx, y, kod, rəng, fon)
-        cx += AA_EN
+        qr_hərf_aa_köhnə(cx, y, kod, rəng, fon)
+        cx += ATL_EN
     bitdi
     qaytar cx
 bitdi
 
-funksiya qr_mətn_eni_aa(m)
+funksiya qr_mətn_eni_aa_köhnə(m)
     dəyişən b = mətn_baytları(m)
     dəyişən say = 0
     dövr i = 0-dan uzunluq(b) - 1-ə qədər
         əgər (b[i] & 0xC0) != 0x80 onda say += 1
     bitdi
-    qaytar say * AA_EN
+    qaytar say * ATL_EN
 bitdi
 
 # Böyük hamarlanmış mətn (saat üçün): hər piksel ölçü × ölçü
-funksiya qr_mətn_nəhəng(x, y, m, rəng, ölçü)
+funksiya qr_mətn_nəhəng_köhnə(x, y, m, rəng, ölçü)
     dəyişən b = mətn_baytları(m)
     dəyişən i = 0
     dəyişən cx = x
@@ -359,9 +403,9 @@ funksiya qr_mətn_nəhəng(x, y, m, rəng, ölçü)
             kod = 63
         bitdi
         dəyişən yer = aa_yeri(kod)
-        dövr r = 0-dan AA_HÜND - 1-ə qədər
-            dövr cc = 0-dan AA_EN - 1-ə qədər
-                dəyişən a = __oxu8(yer + r * AA_EN + cc)
+        dövr r = 0-dan ATL_HÜND - 1-ə qədər
+            dövr cc = 0-dan ATL_EN - 1-ə qədər
+                dəyişən a = __oxu8(yer + r * ATL_EN + cc)
                 əgər a > 0 onda
                     dövr sy = 0-dan ölçü - 1-ə qədər
                         dövr sx = 0-dan ölçü - 1-ə qədər
@@ -371,7 +415,7 @@ funksiya qr_mətn_nəhəng(x, y, m, rəng, ölçü)
                 bitdi
             bitdi
         bitdi
-        cx += AA_EN * ölçü
+        cx += ATL_EN * ölçü
     bitdi
     qaytar cx
 bitdi

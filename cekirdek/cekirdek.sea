@@ -16,10 +16,12 @@ yüklə "disk"
 yüklə "seafs"
 yüklə "paket"
 yüklə "pencere"
+yüklə "tt"
 yüklə "sican"
 yüklə "kesme"
 yüklə "qeyd"
 yüklə "seaicra"
+yüklə "proses"
 
 # ---------------- boot məlumatı (yükləyici 0x500-ə yazır) ----------------
 BM = 0x500
@@ -139,7 +141,9 @@ bitdi
 # Bir simvolu ekrana verir: qrafika rejimində pəncərənin konsoluna,
 # mətn rejimində isə birbaşa VGA xanasına
 funksiya ekran_simvol(kod)
-    əgər qr_var onda
+    əgər çıxış_pən >= 0 onda
+        kt_simvol(çıxış_pən, kod)
+    yoxsa əgər qr_var onda
         kons_simvol(kod)
     yoxsa
         __simvol_yaz(__az_hərf_lazım(kod))
@@ -154,7 +158,7 @@ bitdi
 
 # İş vaxtı bütün çıxışı buradan keçirir (çap et → bu funksiya)
 funksiya __ekran_baytlar(p, n)
-    sıçan_sil()
+    əgər çıxış_pən < 0 onda sıçan_sil()
     dəyişən i = 0
     nə qədər ki i < n
         dəyişən c = __oxu8(p + i)
@@ -171,6 +175,7 @@ funksiya __ekran_baytlar(p, n)
             i += 1
         bitdi
     bitdi
+    əgər çıxış_pən >= 0 onda qaytar 0
     əgər deyil qr_var onda __kursor()
     sıçan_çək()
     qaytar 0
@@ -349,6 +354,10 @@ funksiya skan_simvol(s)
             düzən_dəyiş()
             qaytar 0
         bitdi
+        əgər s == 0x0F onda
+            əgər qr_var onda pəncərə_növbəti()
+            qaytar 0
+        bitdi
         dəyişən h = SKAN[s]
         əgər h >= 97 və h <= 122 onda qaytar h - 96
         qaytar 0
@@ -432,7 +441,15 @@ funksiya simvol_gözlə()
                     əgər deyil klaviş_ötür(c) onda qaytar c
                 bitdi
             yoxsa
-                __dayan()                   # kəsməyə qədər gözlə
+                # boş vaxt: hazır proses varsa ona kvant ver, yoxsa kəsməyə qədər yat
+                əgər deyil planlayıcı_addım() onda
+                    əgər ekran_köhnə və qr_var onda
+                        ekran_köhnə = yalan
+                        ekran_yenilə()
+                    yoxsa
+                        __dayan()
+                    bitdi
+                bitdi
             bitdi
         yoxsa
             dəyişən st = __io_oxu8(0x64)
@@ -656,8 +673,18 @@ funksiya kömək_göstər()
     rənglə(RƏNG_BOZ)
     göstər("  qeyd <fayl>        mətn redaktoru (Ctrl+S saxla, Ctrl+R .sea işlət, Ctrl+W bağla)")
     göstər("  fayllar            fayl meneceri (oxlar, Enter, iki klik)")
+    göstər("")
+    rənglə(RƏNG_SARI)
+    göstər("Proseslər (eyni anda işləyən proqramlar):")
+    rənglə(RƏNG_BOZ)
+    göstər("  başlat <fayl.sea>  proqramı öz pəncərəsində, fonda işə salır")
+    göstər("  proseslər (ps)     proseslərin siyahısı")
+    göstər("  dayandır <pid>     prosesi dayandırır (və ya pəncərəsini bağlayın)")
+    göstər("  qrafika: fon, düzbucaq, dairə, xətt, yazı, piksel, rgb, kadr,")
+    göstər("           klaviş, siçan_x, siçan_y, siçan_basılıb, ekran_eni, ekran_hündürlüyü")
     göstər("  Ctrl+Boşluq        klaviatura düzəni EN / AZ  (ə ı ö ü ş ç ğ)")
     göstər("  ↑ ↓                əmr tarixçəsi;  Ctrl+L ekranı təmizləyir")
+    göstər("  Ctrl+Tab           pəncərələr arasında keçid")
     göstər("")
     rənglə(RƏNG_SARI)
     göstər("SeaFS (qovluq sistemi):")
@@ -739,12 +766,81 @@ funksiya fs_yoxla()
     qaytar yalan
 bitdi
 
+# Formatdan sonra diskə nümunə proqramlar yazılır
+funksiya nümunə_yaz(yol, mətn)
+    dəyişən i = sf_yarat(yol, 1, 1)
+    əgər i > 0 onda sf_mətn_yaz(sf_inode_oxu(i), mətn)
+bitdi
+
+funksiya nümunələri_yaz()
+    sf_yarat("/nümunələr", 1, 2)
+    nümunə_yaz("/nümunələr/toplar.sea", "# Sıçrayan toplar — SeaOS prosesi\n# Bir neçə nüsxəni eyni anda işə salın: hər biri öz pəncərəsindədir.\ndəyişən en = ekran_eni()\ndəyişən hünd = ekran_hündürlüyü()\ndəyişən toplar = []\ndövr i = 1-dən 12-yə qədər\n    dəyişən r = təsadüfi(10, 26)\n    toplar.əlavə_et([təsadüfi(r, en - r), təsadüfi(r + 40, hünd - r), təsadüfi(2, 7), təsadüfi(2, 7), r, rgb(təsadüfi(70, 255), təsadüfi(70, 255), təsadüfi(70, 255))])\nbitdi\ndəyişən kadr_say = 0\nnə qədər ki doğru\n    fon(rgb(9, 13, 24))\n    hər t içində toplar\n        t[0] += t[2]\n        t[1] += t[3]\n        əgər t[0] < t[4] və_ya t[0] > en - t[4] onda t[2] = -t[2]\n        əgər t[1] < t[4] + 40 və_ya t[1] > hünd - t[4] onda t[3] = -t[3]\n        dairə(t[0], t[1], t[4], t[5])\n    bitdi\n    kadr_say += 1\n    yazı(14, 8, \"Sıçrayan toplar   kadr: \${kadr_say}\", rgb(190, 200, 225))\n    kadr()\nbitdi\n")
+    nümunə_yaz("/nümunələr/say.sea", "# Sayğac — çap et və gözlə() ilə işləyən sadə proses\nçap et \"Salam! Mən SeaOS-da ayrıca prosesəm.\"\nçap et \"Başqa proqramlar mənimlə eyni anda işləyir.\"\nçap et \"\"\ndövr i = 1-dən 15-ə qədər\n    çap et \"Addım \${i} / 15\"\n    gözlə(700)\nbitdi\nçap et \"Hazırdır!\"\n")
+    nümunə_yaz("/nümunələr/rəssam.sea", "# Rəssam — siçanla pəncərənin içində çəkin\n# Klavişlər: 1-5 rəng, c — təmizlə\ndəyişən rənglər = [rgb(79, 142, 247), rgb(61, 220, 151), rgb(255, 107, 107), rgb(242, 201, 76), rgb(240, 240, 240)]\ndəyişən rəng = rənglər[0]\nfunksiya təmizlə_kətan()\n    fon(rgb(14, 20, 33))\n    yazı(12, 8, \"Siçanla çəkin.  1-5 rəng,  c təmizlə\", rgb(140, 150, 170))\n    dövr i = 0-dan 4-ə qədər\n        düzbucaq(ekran_eni() - 210 + i * 40, 8, 30, 24, rənglər[i])\n    bitdi\nbitdi\ntəmizlə_kətan()\ndəyişən əvvəl_x = -1\ndəyişən əvvəl_y = -1\nnə qədər ki doğru\n    dəyişən k = klaviş()\n    nə qədər ki k != 0\n        əgər k >= 49 və k <= 53 onda rəng = rənglər[k - 49]\n        əgər k == 99 onda təmizlə_kətan()\n        k = klaviş()\n    bitdi\n    əgər siçan_basılıb() == 1 onda\n        dəyişən x = siçan_x()\n        dəyişən y = siçan_y()\n        əgər əvvəl_x >= 0 onda xətt(əvvəl_x, əvvəl_y, x, y, rəng)\n        dairə(x, y, 3, rəng)\n        əvvəl_x = x\n        əvvəl_y = y\n    yoxsa\n        əvvəl_x = -1\n    bitdi\n    kadr()\nbitdi\n")
+    nümunə_yaz("/nümunələr/oxu_məni.sea", "# Çox prosesli nümunə: üç proqramı birdən başladır\nçap et \"Bu proqram SeaOS-un 'başlat' əmrinin nümunəsidir:\"\nçap et \"  başlat /nümunələr/toplar.sea\"\nçap et \"  başlat /nümunələr/say.sea\"\nçap et \"  başlat /nümunələr/rəssam.sea\"\n")
+bitdi
+
+# Qabıqdan proses başlatmaq
+funksiya əmr_başlat(hissə)
+    əgər uzunluq(hissə) < 2 onda
+        göstər("İstifadə: başlat <fayl.sea>   (proqram öz pəncərəsində, fonda işləyir)")
+        qaytar boş
+    bitdi
+    dəyişən r = proses_fayldan(hissə[1])
+    əgər r == -3 onda göstər("Disk formatlanmayıb")
+    əgər r == -4 onda göstər("Fayl tapılmadı: ${hissə[1]}")
+    əgər r == -1 onda göstər("Proses başlamadı (pəncərə limiti və ya mətn rejimi)")
+    əgər r >= 0 onda
+        # qabıqdan başladılan proses: pəncərə üstdə, klaviatura qabıqda qalır
+        fokus = 0
+        ekran_yenilə()
+        göstər("Proses ${r} başladı: ${hissə[1]}")
+    bitdi
+bitdi
+
+funksiya əmr_proseslər()
+    əgər uzunluq(pr_ad) == 0 onda
+        göstər("Proses yoxdur. 'başlat <fayl.sea>' ilə başladın.")
+        qaytar boş
+    bitdi
+    göstər("PID  VƏZİYYƏT   PROQRAM")
+    dəyişən t = tiklər()
+    dövr p = 0-dan uzunluq(pr_ad) - 1-ə qədər
+        dəyişən v = "bitib    "
+        əgər pr_canlı[p] == 1 onda
+            əgər pr_oyan[p] > t onda v = "yatır    " yoxsa v = "işləyir  "
+        bitdi
+        göstər("${p}    ${v}  ${pr_ad[p]}")
+    bitdi
+bitdi
+
+funksiya əmr_dayandır(hissə)
+    əgər uzunluq(hissə) < 2 onda
+        göstər("İstifadə: dayandır <pid>")
+        qaytar boş
+    bitdi
+    dəyişən p = mətn_ədəd(hissə[1])
+    əgər p < 0 və_ya p >= uzunluq(pr_ad) onda
+        göstər("Belə proses yoxdur: ${p}")
+        qaytar boş
+    bitdi
+    əgər pr_canlı[p] == 0 onda
+        göstər("Proses ${p} artıq bitib")
+        qaytar boş
+    bitdi
+    proses_bitir(p, "\n--- dayandırıldı ---\n", R_QIRMIZI)
+    ekran_yenilə()
+    göstər("Proses ${p} dayandırıldı")
+bitdi
+
 funksiya əmr_format()
     göstər("SeaFS formatlanır (4 MB)...")
     əgər sf_formatla() onda
         fs_var = doğru
         cari_qovluq = 1
         göstər("Hazırdır. İndi 'qovluq_yarat', 'yaz', 'oxu' əmrlərini işlədə bilərsiniz.")
+        nümunələri_yaz()
+        göstər("Nümunə proqramlar: /nümunələr  (başlat /nümunələr/toplar.sea)")
     yoxsa
         göstər("Formatlamaq alınmadı: disk cavab vermir.")
     bitdi
@@ -1075,6 +1171,12 @@ funksiya əmri_işlət(sətir)
             əgər r == -2 onda göstər("Bu qovluqdur: ${hissə[1]}")
             əgər r == -1 onda göstər("Pəncərə limiti doludur")
         bitdi
+    yoxsa əgər əmr == "başlat" və_ya əmr == "baslat" və_ya əmr == "run" onda
+        əmr_başlat(hissə)
+    yoxsa əgər əmr == "proseslər" və_ya əmr == "prosesler" və_ya əmr == "ps" onda
+        əmr_proseslər()
+    yoxsa əgər əmr == "dayandır" və_ya əmr == "dayandir" və_ya əmr == "kill" onda
+        əmr_dayandır(hissə)
     yoxsa əgər əmr == "fayllar" onda
         əgər qr_var onda fm_aç_pəncərə() yoxsa göstər("Fayl meneceri yalnız qrafika rejimində işləyir")
     yoxsa əgər əmr == "disk" onda
@@ -1124,6 +1226,7 @@ klaviatura_hazırla()
 klaviatura_oyat()
 __ata_kəsməsiz()
 əgər qr_başla(BM) onda
+    tt_yüklə()
     masaüstü_qur("Qabıq — sea")
     sıçan_başla()
 yoxsa

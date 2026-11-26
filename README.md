@@ -1,8 +1,9 @@
 # SeaOS — Sea dilində yazılmış əməliyyat sistemi
 
 Boot sektorundan qrafik interfeysə qədər **hər şey Sea dilindədir**. Nə C, nə assembler
-(nasm/gas), nə linker, nə hazır şrift, nə də hazır kitabxana: maşın kodunun hər baytını,
-hər hərfin hər pikselini özümüz yazmışıq.
+(nasm/gas), nə linker, nə də hazır kitabxana: maşın kodunun hər baytını özümüz yazmışıq.
+Mətn **öz TrueType mühərrikimizlə** çəkilir (Sea-da yazılıb); şrift faylı — açıq lisenziyalı
+Geist və Geist Mono (SIL OFL 1.1, `sriftler/OFL.txt`). Köhnə öz bitmap şriftimiz ehtiyat yol kimi qalır.
 
 ```
 cekirdek.sea
@@ -14,6 +15,10 @@ cekirdek.bin  →  seaos/yukleyici.sea   (boot sektoru + uzun rejim + VESA — S
 seaos.img  →  virtual maşın / real kompüter
 ```
 
+![SeaOS — masaüstü](masaustu.png)
+
+![SeaOS — eyni anda işləyən proseslər](prosesler.png)
+
 ![SeaOS — Qeyd redaktoru](redaktor.png)
 
 ![SeaOS — Fayllar](fayllar.png)
@@ -22,7 +27,9 @@ seaos.img  →  virtual maşın / real kompüter
 
 | Hissə | Vəziyyət |
 |---|---|
-| **Yükləyici** | BIOS boot sektoru (512 bayt), E820 yaddaş xəritəsi, A20, unreal rejim, çəkirdəyi 1 MB-a yükləmə, 4 GB eyniləşdirilmiş səhifə cədvəli, **uzun rejim (64 bit)**, **VESA 1024×768×32** |
+| **Yükləyici** | BIOS boot sektoru (512 bayt), E820 yaddaş xəritəsi, A20, unreal rejim, çəkirdəyi 1 MB-a yükləmə, 4 GB eyniləşdirilmiş səhifə cədvəli, **uzun rejim (64 bit)**, **VESA** — 1600×900-ə qədər ən böyük 32 bitlik rejim (virtual maşının pəncərəsinə sığır) |
+| **Şrift mühərriki** | TrueType: `cmap`, `glyf`, `loca`, `hmtx`, kompozit hərflər, kvadratik əyrilər; hamarlanmış rəstrləşdirmə (4 alt-sətir, dəqiq üfüqi örtük), istənilən ölçü, hərf keşi. Şriftlər disk obrazının 20480-ci sektorundan oxunur |
+| **Masaüstü** | Proqram nişanları (loqolar kodla çəkilir), iki kliklə açılır; dokda sancılmış Terminal, Fayllar, Qeyd, Saat |
 | **Çəkirdək** | Uzun rejimdə Sea proqramı kimi işləyir: öz yaddaş ayırıcısı, istisnalar, mətnlər, siyahılar, lüğətlər, siniflər |
 | **Qrafika** | Xətti kadr buferi: piksel, düzbucaqlı, qradient, çərçivə, blok köçürmə |
 | **Şrift** | **Öz şriftimiz** — 8×14 xana, 113 hərf, Azərbaycan hərfləri (ə ı ö ü ş ç ğ İ Ə) daxil |
@@ -37,6 +44,8 @@ seaos.img  →  virtual maşın / real kompüter
 | **Disk** | ATA PIO (LBA28) oxuma/yazma, IDENTIFY, kəsməsiz rejim (nIEN) |
 | **SeaFS** | Öz qovluq sistemimiz: super blok, blok xəritəsi, inode cədvəli, qovluqlar, fayllar |
 | **SeaPaket** | Paket anbarı diskdə; `paket siyahı`, `paket yüklə` → `/proqramlar/<ad>/` |
+| **Proseslər** | Bir neçə Sea proqramı **eyni anda**, hər biri öz pəncərəsində. Hər prosesin öz VM vəziyyəti (stek, çərçivələr, qloballar) var; planlayıcı növbə ilə kvant verir — VM dövrün geri keçidlərini sayır və kvant bitəndə proqramı təhlükəsiz nöqtədə saxlayır. `gözlə()` və `kadr()` prosesi yuxuya verir, boş vaxtda prosessor `hlt` ilə dayanır. `başlat`, `ps`, `dayandır`; redaktorda `Ctrl+R` |
+| **Proqramlar üçün qrafika** | Prosesin pəncərəsi piksel kətanıdır: `fon`, `düzbucaq`, `dairə`, `xətt`, `yazı`, `piksel`, `rgb`, `kadr`; giriş: `klaviş`, `siçan_x`, `siçan_y`, `siçan_basılıb`; ölçü: `ekran_eni`, `ekran_hündürlüyü`. `çap et` kətana terminal kimi yazır. Nümunələr `format`-dan sonra `/nümunələr`-dədir |
 | **Sea proqramları** | Sea-nın öz kompilyatoru və virtual maşını çəkirdəyin içindədir: `işlət <fayl.sea>` proqramı SeaOS-un daxilində kompilyasiya edib icra edir |
 | **Qabıq** | 30-dan çox əmr, Azərbaycan və latın yazılışı, ↑/↓ ilə əmr tarixçəsi, `Ctrl+L` təmizləmə |
 | **Saat** | CMOS real vaxt saatı |
@@ -81,6 +90,7 @@ Fayl:    yaz <fayl> <mətn>, oxu <fayl> (cat)
 Paket:   paket siyahı, paket yüklə <ad>
 Sea:     işlət <fayl.sea>   (proqramı SeaOS-un içində kompilyasiya edib işlədir)
 Tətbiq:  qeyd <fayl> (redaktor; yoxdursa yaradır), fayllar (fayl meneceri)
+Proses:  başlat <fayl.sea>, proseslər (ps), dayandır <pid>;  Ctrl+Tab — pəncərələr arası keçid
 Başqa:   əks <mətn>, hesabla 12 + 30, format
 ```
 
@@ -104,6 +114,9 @@ Başqa:   əks <mətn>, hesabla 12 + 30, format
 | `cekirdek/disk.sea` | ATA PIO disk sürücüsü |
 | `cekirdek/seafs.sea` | SeaFS qovluq sistemi |
 | `cekirdek/paket.sea` | SeaPaket paket meneceri |
+| `cekirdek/tt.sea` | TrueType şrift mühərriki: TTF oxuma, kontur, rəstrləşdirmə, keş |
+| `sriftler/` | Geist-Regular.ttf, GeistMono-Regular.ttf və lisenziya (OFL.txt) |
+| `cekirdek/proses.sea` | Proseslər: proses cədvəli, planlayıcı, VM vəziyyətinin dəyişdirilməsi, kətan (proqramların qrafikası) |
 | `cekirdek/qeyd.sea` | Qeyd mətn redaktoru, Fayllar meneceri, klaviaturanın fokusdakı pəncərəyə yönləndirilməsi |
 | `cekirdek/seaicra.sea` | Sea kompilyatoru + VM-i çəkirdəyə bağlayır (`işlət` əmri) |
 | `paketler/` | Paketlərin mənbəyi (`paket.info` + fayllar) |

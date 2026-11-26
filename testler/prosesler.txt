@@ -1,0 +1,24 @@
+// Çoxtapşırıqlılıq sınağı: bir neçə Sea proqramı eyni anda öz pəncərələrində
+// İşlət: powershell -ExecutionPolicy Bypass -File seaos/isle.ps1 -Fayl seaos/testler/prosesler.txt -Gozle 1500
+format
+başlat /nümunələr/toplar.sea
+başlat /nümunələr/say.sea
+qeyd /sayğac.sea
+<<gozle>>
+dövr i = 1-dən 50-yə qədər
+    çap et "Redaktordan başladılan proses: ${i}"
+    gözlə(250)
+<<bs>><<bs>><<bs>><<bs>>bitdi<<noenter>>
+<<c-r>><<noenter>>
+<<gozle>>
+<<gozle>>
+<<sekil:pr1>>
+<<c-w>><<noenter>>
+<<c-w>><<noenter>>
+<<c-tab>><<noenter>>
+<<gozle>>
+<<sekil:pr2>>
+ps
+dayandır 0
+ps
+<<sekil:pr3>>
