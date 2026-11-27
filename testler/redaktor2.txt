@@ -1,0 +1,26 @@
+// Redaktor: seçim, kopyala/yapışdır, axtarış; qabığa yapışdırma
+<<esc>><<noenter>>
+<<gozle>>
+qeyd /sənədlər/xoş_gəldin.txt
+<<gozle>>
+<<s-end>><<noenter>>
+<<c-c>><<noenter>>
+<<gozle>>
+<<sekil:rd1>>
+<<end>><<noenter>>
+<<enter>><<noenter>>
+<<c-v>><<noenter>>
+<<gozle>>
+<<sekil:rd2>>
+<<c-f>><<noenter>>
+ctrl<<noenter>>
+<<gozle>>
+<<sekil:rd3>>
+<<enter>><<noenter>>
+<<gozle>>
+<<sekil:rd4>>
+<<esc>><<noenter>>
+<<c-w>><<noenter>>
+<<c-v>><<noenter>>
+<<gozle>>
+<<sekil:rd5>>

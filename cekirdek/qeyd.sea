@@ -11,8 +11,8 @@
 #  hərflər kimi işləyir. Saxlayanda mətn UTF-8-ə çevrilib SeaFS-ə yazılır.
 #
 #  Pəncərənin əlavə sahələri (ƏLAVƏ_BAZA, hər pəncərə 64 bayt):
-#    redaktor: 2 üst sətir, 3 uzunluq, 4 kursor, 5 sol sütun,
-#              6 dəyişib, 7 inode
+#    redaktor: 0 seçimin dayağı + 1 (0 — seçim yoxdur), 2 üst sətir,
+#              3 uzunluq, 4 kursor, 5 sol sütun, 6 dəyişib, 7 inode
 #    fayllar:  0 qovluq, 1 seçimili, 2 sürüşmə, 3 son klik tiki, 4 son klik sətri
 # ===============================================================
 
@@ -387,7 +387,210 @@ funksiya red_aç(yol)
     qaytar i
 bitdi
 
+# ---------------- seçim və mübadilə buferi ----------------
+# Mübadilə buferi bütün sistem üçün birdir: Qeyd-də kopyalanan mətn
+# qabığa da yapışdırılır. Kod nöqtələri xam yaddaşdadır.
+PANO = 0x38000000
+pano_say = 0
+R_SEÇİM = 0x264F8A
+red_axtar_pən = -1
+red_axtar_mətn = ""
+
+funksiya red_seçim_var(i) => eq(i, 0) > 0 və eq(i, 0) - 1 != rkur(i)
+
+funksiya red_seçim_baş(i)
+    dəyişən a = eq(i, 0) - 1
+    əgər a < rkur(i) onda qaytar a
+    qaytar rkur(i)
+bitdi
+
+funksiya red_seçim_son(i)
+    dəyişən a = eq(i, 0) - 1
+    əgər a > rkur(i) onda qaytar a
+    qaytar rkur(i)
+bitdi
+
+funksiya red_kopyala(i)
+    əgər deyil red_seçim_var(i) onda qaytar yalan
+    dəyişən a = red_seçim_baş(i)
+    dəyişən b = red_seçim_son(i)
+    pano_say = b - a
+    dövr k = 0-dan pano_say - 1-ə qədər
+        __yaz32(PANO + k * 4, rk(i, a + k))
+    bitdi
+    qaytar doğru
+bitdi
+
+# Seçilmiş hissəni bir dəfəyə silir (blok sürüşdürməsi)
+funksiya red_seçimi_sil(i)
+    əgər deyil red_seçim_var(i) onda
+        eqoy(i, 0, 0)
+        qaytar yalan
+    bitdi
+    dəyişən a = red_seçim_baş(i)
+    dəyişən b = red_seçim_son(i)
+    dəyişən n = b - a
+    dəyişən len = rlen(i)
+    dəyişən j = a
+    nə qədər ki j < len - n
+        rqoy(i, j, rk(i, j + n))
+        j += 1
+    bitdi
+    eqoy(i, 3, len - n)
+    eqoy(i, 4, a)
+    eqoy(i, 0, 0)
+    eqoy(i, 6, 1)
+    qaytar doğru
+bitdi
+
+funksiya red_yapışdır(i)
+    red_seçimi_sil(i)
+    dəyişən n = pano_say
+    dəyişən len = rlen(i)
+    əgər n == 0 onda qaytar boş
+    əgər len + n >= RED_MAKS onda
+        red_xəbər = "Yer çatmır"
+        red_xəbər_pən = i
+        qaytar boş
+    bitdi
+    dəyişən k = rkur(i)
+    dəyişən j = len - 1
+    nə qədər ki j >= k
+        rqoy(i, j + n, rk(i, j))
+        j -= 1
+    bitdi
+    dövr t = 0-dan n - 1-ə qədər
+        rqoy(i, k + t, __oxu32(PANO + t * 4))
+    bitdi
+    eqoy(i, 3, len + n)
+    eqoy(i, 4, k + n)
+    eqoy(i, 6, 1)
+bitdi
+
+funksiya kiçik_kod(c)
+    əgər c >= 65 və c <= 90 onda qaytar c + 32
+    əgər c == 0x018F onda qaytar 0x0259
+    əgər c == 0xD6 onda qaytar 0xF6
+    əgər c == 0xDC onda qaytar 0xFC
+    əgər c == 0xC7 onda qaytar 0xE7
+    əgər c == 0x015E onda qaytar 0x015F
+    əgər c == 0x011E onda qaytar 0x011F
+    əgər c == 0x0130 onda qaytar 105
+    qaytar c
+bitdi
+
+# Kursordan sonra növbəti uyğunluğu tapıb seçir (sonda başa qayıdır)
+funksiya red_axtar_növbəti(i, özündən)
+    dəyişən s = kodlar_kiçik(red_axtar_mətn)
+    dəyişən n = uzunluq(s)
+    dəyişən len = rlen(i)
+    əgər n == 0 və_ya n > len onda qaytar yalan
+    dəyişən başla = rkur(i)
+    əgər özündən və red_seçim_var(i) onda başla = red_seçim_baş(i)
+    dövr keçid = 0-dan 1-ə qədər
+        dəyişən p = başla
+        dəyişən son = len - n
+        əgər keçid == 1 onda
+            p = 0
+            son = başla - 1
+            əgər son > len - n onda son = len - n
+        bitdi
+        nə qədər ki p <= son
+            dəyişən j = 0
+            nə qədər ki j < n və kiçik_kod(rk(i, p + j)) == s[j]
+                j += 1
+            bitdi
+            əgər j == n onda
+                eqoy(i, 0, p + 1)
+                eqoy(i, 4, p + n)
+                qaytar doğru
+            bitdi
+            p += 1
+        bitdi
+    bitdi
+    qaytar yalan
+bitdi
+
+funksiya red_axtar_klaviş(i, c)
+    əgər c == 27 onda
+        red_axtar_pən = -1
+    yoxsa əgər c == 10 onda
+        əgər deyil red_axtar_növbəti(i, yalan) onda
+            red_xəbər = "Tapılmadı: " + red_axtar_mətn
+            red_xəbər_pən = i
+        bitdi
+    yoxsa əgər c == 8 onda
+        əgər uzunluq(red_axtar_mətn) > 0 onda red_axtar_mətn = red_axtar_mətn.kəs(0, uzunluq(red_axtar_mətn) - 1)
+    yoxsa əgər c >= 32 və c < 0x1000 onda
+        əgər uzunluq(red_axtar_mətn) < 60 onda
+            red_axtar_mətn += simvol(c)
+            # yazdıqca tapır
+            red_axtar_növbəti(i, doğru)
+        bitdi
+    bitdi
+    məzmun_yenilə(i)
+bitdi
+
+funksiya hərəkət_düyməsi(c) => c == K_SOL və_ya c == K_SAĞ və_ya c == K_YUXARI və_ya c == K_AŞAĞI və_ya c == K_EV və_ya c == K_SON və_ya c == K_SƏH_YUX və_ya c == K_SƏH_AŞ
+
 funksiya red_klaviş(i, c)
+    əgər red_axtar_pən == i onda
+        red_axtar_klaviş(i, c)
+        qaytar boş
+    bitdi
+    # Shift + ox seçimi genişləndirir, adi ox seçimi götürür
+    əgər hərəkət_düyməsi(c) onda
+        əgər shift onda
+            əgər eq(i, 0) == 0 onda eqoy(i, 0, rkur(i) + 1)
+        yoxsa
+            eqoy(i, 0, 0)
+        bitdi
+    bitdi
+    əgər c == 1 onda
+        eqoy(i, 0, 1)
+        eqoy(i, 4, rlen(i))
+        məzmun_yenilə(i)
+        qaytar boş
+    bitdi
+    əgər c == 3 onda
+        əgər red_kopyala(i) onda
+            red_xəbər = "Kopyalandı: ${pano_say} simvol"
+            red_xəbər_pən = i
+            məzmun_yenilə(i)
+        bitdi
+        qaytar boş
+    bitdi
+    əgər c == 24 onda
+        əgər red_kopyala(i) onda red_seçimi_sil(i)
+        məzmun_yenilə(i)
+        qaytar boş
+    bitdi
+    əgər c == 22 onda
+        red_yapışdır(i)
+        məzmun_yenilə(i)
+        qaytar boş
+    bitdi
+    əgər c == 6 onda
+        red_axtar_pən = i
+        əgər red_seçim_var(i) və red_seçim_son(i) - red_seçim_baş(i) < 60 onda
+            red_axtar_mətn = ""
+            dövr k = red_seçim_baş(i)-dən red_seçim_son(i) - 1-ə qədər
+                red_axtar_mətn += simvol(rk(i, k))
+            bitdi
+        bitdi
+        məzmun_yenilə(i)
+        qaytar boş
+    bitdi
+    # seçim varkən yazmaq / silmək əvvəl seçimi silir
+    əgər red_seçim_var(i) onda
+        əgər c == 8 və_ya c == K_SİL onda
+            red_seçimi_sil(i)
+            məzmun_yenilə(i)
+            qaytar boş
+        bitdi
+        əgər c == 10 və_ya c == 9 və_ya (c >= 32 və c < 0x1000) onda red_seçimi_sil(i)
+    bitdi
+    əgər deyil hərəkət_düyməsi(c) və c != 19 və c != 18 onda eqoy(i, 0, 0)
     əgər c == 19 onda
         red_saxla(i)
     yoxsa əgər c == 18 onda
@@ -540,6 +743,12 @@ funksiya red_çək(i)
     eqoy(i, 5, sol)
 
     dəyişən sea = red_sea_mi(p_mətn[i])
+    dəyişən seç_a = -1
+    dəyişən seç_b = -1
+    əgər red_seçim_var(i) onda
+        seç_a = red_seçim_baş(i)
+        seç_b = red_seçim_son(i)
+    bitdi
     dəyişən tx = red_mətn_x(i)
     dəyişən ty = red_mətn_y(i)
     dəyişən gx = px(i) + 1
@@ -565,7 +774,12 @@ funksiya red_çək(i)
                 dəyişən k = yer + sol + c
                 əgər k >= son onda dayan
                 dəyişən kod = rk(i, k)
-                əgər kod != 32 onda qr_hərf_aa(tx + c * AA_EN, y, kod, __oxu32(RƏNG_TMP + (k - yer) * 4), fon)
+                dəyişən hf = fon
+                əgər k >= seç_a və k < seç_b onda
+                    hf = R_SEÇİM
+                    qr_doldur(tx + c * AA_EN, y, AA_EN, AA_HÜND, R_SEÇİM)
+                bitdi
+                əgər kod != 32 onda qr_hərf_aa(tx + c * AA_EN, y, kod, __oxu32(RƏNG_TMP + (k - yer) * 4), hf)
             bitdi
             əgər son >= len onda yer = -1 yoxsa yer = son + 1
         bitdi
@@ -587,11 +801,21 @@ funksiya red_çək(i)
     dəyişən ty2 = sy + __böl(RED_STATUS_HÜND - AA_HÜND, 2) - 1
     qr_mətn_aa(px(i) + 18, ty2, sol_m, R_MƏTN, R_STATUS)
     dəyişən orta = "Sətir ${ks + 1}, Sütun ${kc + 1}"
+    əgər red_seçim_var(i) onda orta = orta + "   (${red_seçim_son(i) - red_seçim_baş(i)} seçilib)"
     əgər red_xəbər_pən == i və red_xəbər != "" onda orta = red_xəbər
     dəyişən ox = px(i) + 18 + qr_mətn_eni_aa(sol_m) + 4 * AA_EN
-    qr_mətn_aa(ox, ty2, orta, R_YAŞIL, R_STATUS)
-    dəyişən ipucu = "^S saxla"
-    əgər sea onda ipucu = "^S saxla  ^R işlət"
+    əgər red_axtar_pən == i onda
+        dəyişən am = "Axtar: " + red_axtar_mətn
+        qr_yumru(ox - 8, sy + 4, qr_mətn_eni_aa(am) + 28, RED_STATUS_HÜND - 10, 6, R_AKSENT, 60)
+        qr_mətn_aa(ox, ty2, am, R_MƏTN, -1)
+        qr_doldur(ox + qr_mətn_eni_aa(am) + 2, ty2 + 2, 2, AA_HÜND - 4, R_AKSENT)
+        əgər red_xəbər_pən == i və red_xəbər != "" onda qr_mətn_aa(ox + qr_mətn_eni_aa(am) + 40, ty2, red_xəbər, R_QIRMIZI, R_STATUS)
+    yoxsa
+        qr_mətn_aa(ox, ty2, orta, R_YAŞIL, R_STATUS)
+    bitdi
+    dəyişən ipucu = "^S saxla  ^F axtar"
+    əgər sea onda ipucu = "^S saxla  ^R işlət  ^F axtar"
+    əgər red_axtar_pən == i onda ipucu = "Enter: növbəti  Esc: bağla"
     qr_mətn_aa(px(i) + pen(i) - 18 - qr_mətn_eni_aa(ipucu), ty2, ipucu, R_MƏTN_SÖNÜK, R_STATUS)
     əgər red_xəbər_pən == i onda
         red_xəbər = ""

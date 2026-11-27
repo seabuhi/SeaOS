@@ -547,6 +547,17 @@ funksiya sətir_oxu()
             bitdi
         yoxsa əgər k == 9 onda
             s = tab_tamamla(s)
+        yoxsa əgər k == 22 onda
+            # Ctrl+V: mübadilə buferindən (birinci sətrə qədər)
+            dəyişən t = 0
+            nə qədər ki t < pano_say və __oxu32(PANO + t * 4) != 10
+                dəyişən pk = __oxu32(PANO + t * 4)
+                əgər pk >= 32 onda
+                    s += simvol(pk)
+                    ekran_simvol(pk)
+                bitdi
+                t += 1
+            bitdi
         yoxsa əgər k >= 32 və k < 0x1000 onda
             s += simvol(k)
             ekran_simvol(k)
