@@ -132,7 +132,8 @@ bitdi
 ```
 
 Başqa funksiyalar: `düzbucaq`, `xətt`, `piksel`, `klaviş`, `siçan_basılıb`, `ekran_eni`,
-`ekran_hündürlüyü`. Diskdə üç nümunə hazır durur: `/nümunələr/toplar.sea`, `say.sea`,
+`ekran_hündürlüyü`. `fayl_oxu`, `fayl_yaz`, `fayl_var` SeaFS-ə gedir, yəni proqram öz
+məlumatını diskdə saxlaya bilir (İlan rekordu belə saxlayır). Diskdə nümunələr hazır durur: `/nümunələr/toplar.sea`, `say.sea`,
 `rəssam.sea`.
 
 ![Qeyd redaktoru](redaktor.png)
@@ -349,5 +350,5 @@ dəfə ilişdim:
 
 - proqramları çəkirdəkdən ayırmaq: ring 3 və sistem çağırışları
 - TLS, yəni HTTPS (kriptoqrafiya da Sea-da)
-- proqramın içindən `yüklə` və fayl funksiyaları (indi proqram tək fayl olmalıdır)
+- proqramın içindən `yüklə` (indi proqram tək fayl olmalıdır)
 - UEFI yükləyici, real kompüterdə sınaq
