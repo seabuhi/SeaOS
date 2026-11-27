@@ -48,6 +48,8 @@ içindəki mətn itmir. Sağ yuxarıda bildirişlər çıxır (proses bitəndə,
 saniyədən sonra özü yox olur. Masaüstündə sağ klik kiçik menyu açır: terminal, fayllar, yeni
 qeyd, axtarış, növbəti divar kağızı, kilid. Pəncərənin üstündə isə böyüt, gizlət, bağla.
 
+![Saat](saat.png)
+
 **Saat.** Əqrəbli siferblat və altında rəqəmli saat. Əqrəblərin bucağı üçün üzən nöqtə
 lazım olmadı: 60 dəyərlik sinus cədvəli tam ədədlərlə (×1000) yazılıb.
 
@@ -98,12 +100,18 @@ Başqa funksiyalar: `düzbucaq`, `xətt`, `piksel`, `klaviş`, `siçan_basılıb
 
 **Qeyd.** Mətn redaktoru. Sea kodunu rəngləyir, sətirləri nömrələyir, Enter-də girintini
 saxlayır. `Ctrl+S` saxlayır, `Ctrl+R` faylı ayrıca proses kimi işə salır, `Ctrl+W` bağlayır.
+`Shift` + oxlar seçir, `Ctrl+A` hamısını seçir, `Ctrl+C` / `Ctrl+X` / `Ctrl+V` kopyalayır, kəsir,
+yapışdırır. Mübadilə buferi sistem üçün birdir: Qeyd-də kopyaladığını qabığa da yapışdırmaq
+olur. `Ctrl+F` axtarışdır: yazdıqca tapır, Enter növbətiyə keçir, sonda başa qayıdır, böyük-kiçik
+hərf fərqi yoxdur.
 Mətn yaddaşda Unicode kodları kimi durur, diskə UTF-8 gedir, ona görə ə, ş, ğ heç bir
 problemsiz işləyir.
 
 ![Fayllar](fayllar.png)
 
-**Fayllar.** Sadə fayl meneceri. Oxlar, Enter, Backspace. Qovluğa girir, faylı Qeyd-də açır.
+**Fayllar.** Fayl meneceri. Oxlar, Enter, Backspace. Qovluğa girir, faylı Qeyd-də açır.
+`Ctrl+N` yeni qovluq, `Ctrl+T` yeni mətn faylı yaradır, ikisi də dərhal ad dəyişmə rejimində
+açılır. `F2` adı yerindəcə dəyişir, `Delete` silir (ikinci basışla, səhvən silinməsin deyə).
 
 **Şriftlər.** Mətni öz TrueType mühərrikim çəkir (`cekirdek/tt.sea`). O, TTF faylını oxuyur,
 konturları (kompozit hərflər də daxil) xəttlərə çevirir və hamarlayıb rəstrləşdirir: hər piksel
@@ -170,6 +178,9 @@ Proses:   proseslər (ps), dayandır <pid>
 Paket:    paket siyahı, paket yüklə <ad>
 Başqa:    əks <mətn>, hesabla 12 + 30, format (diski sıfırlayır)
 ```
+
+Qabıqda `Tab` əmrin və ya fayl yolunun qalanını yazır (`oxu /sə` + Tab → `/sənədlər/`),
+bir neçə variant olanda onları göstərir.
 
 `işlət` proqramı qabığın özündə işlədir (proqram `daxil_et()` ilə soruşa bilir), `başlat`
 isə ayrıca pəncərədə, fonda işə salır.
