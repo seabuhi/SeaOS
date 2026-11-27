@@ -204,7 +204,7 @@ funksiya axtar_çək()
     # arxa fon bir az qaralır — diqqət panelə yönəlsin
     qr_doldur_alfa(0, 0, qr_en, qr_hünd, 0x000000, 90)
     qr_kölgə(x, y, AXTAR_EN, h, 22, 8)
-    qr_yumru(x, y, AXTAR_EN, h, 22, R_MENYU, 248)
+    qr_şüşə(x, y, AXTAR_EN, h, 22, R_MENYU, 205)
     qr_yumru_çərçivə(x, y, AXTAR_EN, h, 22, R_KƏNAR_İŞIQ, 200)
     böyüdücü_çək(x + 26, y + __böl(AXTAR_GİRİŞ - 28, 2), 28, R_MƏTN_SÖNÜK)
     dəyişən ty = y + __böl(AXTAR_GİRİŞ - 28, 2) - 2

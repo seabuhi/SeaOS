@@ -46,7 +46,7 @@ funksiya kont_çək()
     əgər deyil kont_açıq onda qaytar boş
     dəyişən h = kont_hünd()
     qr_kölgə(kont_x, kont_y, KONT_EN, h, 12, 6)
-    qr_yumru(kont_x, kont_y, KONT_EN, h, 12, R_MENYU, 248)
+    qr_şüşə(kont_x, kont_y, KONT_EN, h, 12, R_MENYU, 210)
     qr_yumru_çərçivə(kont_x, kont_y, KONT_EN, h, 12, R_KƏNAR_İŞIQ, 190)
     dövr k = 0-dan uzunluq(kont_adlar) - 1-ə qədər
         dəyişən sy = kont_y + 8 + k * KONT_SƏTİR

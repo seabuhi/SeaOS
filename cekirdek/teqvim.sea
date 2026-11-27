@@ -56,7 +56,7 @@ funksiya təqvim_çək()
     dəyişən x = tq_x()
     dəyişən y = tq_y()
     qr_kölgə(x, y, TQ_EN, TQ_HÜND, 18, 7)
-    qr_yumru(x, y, TQ_EN, TQ_HÜND, 18, R_MENYU, 248)
+    qr_şüşə(x, y, TQ_EN, TQ_HÜND, 18, R_MENYU, 205)
     qr_yumru_çərçivə(x, y, TQ_EN, TQ_HÜND, 18, R_KƏNAR_İŞIQ, 190)
     dəyişən başlıq = AY_ADI[tq_ay - 1] + " ${tq_il}"
     qr_yazı(x + 22, y + 18, başlıq, 22, R_MƏTN)

@@ -79,6 +79,78 @@ funksiya qr_önə_sahə(x, y, en, hünd)
     bitdi
 bitdi
 
+# ---------------- şüşə effekti: qutu bulanıqlaşdırması ----------------
+# Sahədəki pikselləri (2r+1) enində pəncərənin ortası ilə əvəz edir: əvvəl
+# üfüqi, sonra şaquli keçid. Hərəkətli cəm işlədilir, piksel başına bölmə
+# yoxdur (1/(2r+1) 16 bitlik vurğu ilə). İki dəfə tətbiq Qauss-a yaxın verir.
+QR_BULANIQ_İŞ = 0x3E000000
+
+funksiya qr_bulanıq_xətt(baş, addım, n, r, vurğu)
+    # baş: ilk pikselin ünvanı, addım: qonşu piksələ məsafə (bayt)
+    dəyişən sr = 0
+    dəyişən sg = 0
+    dəyişən sb = 0
+    dəyişən k = 0 - r
+    nə qədər ki k <= r
+        dəyişən j = k
+        əgər j < 0 onda j = 0
+        əgər j >= n onda j = n - 1
+        dəyişən p = __oxu32(baş + j * addım)
+        sr += (p >> 16) & 255
+        sg += (p >> 8) & 255
+        sb += p & 255
+        k += 1
+    bitdi
+    dəyişən i = 0
+    nə qədər ki i < n
+        __yaz32(QR_BULANIQ_İŞ + i * 4, (((sr * vurğu) >> 16) << 16) | (((sg * vurğu) >> 16) << 8) | ((sb * vurğu) >> 16))
+        dəyişən çıx = i - r
+        əgər çıx < 0 onda çıx = 0
+        dəyişən gir = i + r + 1
+        əgər gir >= n onda gir = n - 1
+        dəyişən p1 = __oxu32(baş + çıx * addım)
+        dəyişən p2 = __oxu32(baş + gir * addım)
+        sr += ((p2 >> 16) & 255) - ((p1 >> 16) & 255)
+        sg += ((p2 >> 8) & 255) - ((p1 >> 8) & 255)
+        sb += (p2 & 255) - (p1 & 255)
+        i += 1
+    bitdi
+    i = 0
+    nə qədər ki i < n
+        __yaz32(baş + i * addım, __oxu32(QR_BULANIQ_İŞ + i * 4))
+        i += 1
+    bitdi
+bitdi
+
+funksiya qr_bulanıq(x, y, en, hünd, r)
+    əgər x < 0 onda
+        en += x
+        x = 0
+    bitdi
+    əgər y < 0 onda
+        hünd += y
+        y = 0
+    bitdi
+    əgər x + en > qr_en onda en = qr_en - x
+    əgər y + hünd > qr_hünd onda hünd = qr_hünd - y
+    əgər en < 2 və_ya hünd < 2 və_ya r < 1 onda qaytar boş
+    dəyişən vurğu = __böl(65536, 2 * r + 1)
+    dövr keçid = 1-dən 2-yə qədər
+        dövr yy = y-dən y + hünd - 1-ə qədər
+            qr_bulanıq_xətt(qr_fb + yy * qr_sətir + x * 4, 4, en, r, vurğu)
+        bitdi
+        dövr xx = x-dən x + en - 1-ə qədər
+            qr_bulanıq_xətt(qr_fb + y * qr_sətir + xx * 4, qr_sətir, hünd, r, vurğu)
+        bitdi
+    bitdi
+bitdi
+
+# Yumru künclü şüşə panel: arxası bulanıqlaşır, üstünə yarıqeyri-şəffaf rəng
+funksiya qr_şüşə(x, y, en, hünd, k, rəng, alfa)
+    qr_bulanıq(x, y, en, hünd, 12)
+    qr_yumru(x, y, en, hünd, k, rəng, alfa)
+bitdi
+
 funksiya qr_piksel(x, y, rəng)
     əgər x < 0 və_ya y < 0 və_ya x >= qr_en və_ya y >= qr_hünd onda qaytar boş
     __yaz32(qr_fb + y * qr_sətir + x * 4, rəng)

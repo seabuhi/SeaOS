@@ -630,7 +630,7 @@ funksiya tapaq_çək()
     dok_fon_bərpa()
     dəyişən y = dok_y()
     qr_kölgə(dok_x, y, dok_en, DOK_HÜND, 20, 5)
-    qr_yumru(dok_x, y, dok_en, DOK_HÜND, 20, R_DOK, 225)
+    qr_şüşə(dok_x, y, dok_en, DOK_HÜND, 20, R_DOK, 190)
     qr_yumru_çərçivə(dok_x, y, dok_en, DOK_HÜND, 20, R_KƏNAR, 180)
     dəyişən bx = dok_x + 12
     dəyişən ba = 225
