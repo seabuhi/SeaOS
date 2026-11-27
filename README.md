@@ -43,10 +43,19 @@ başlatmaq və söndürmək. Menyu açıqkən yazmağa başlasan, birbaşa axtar
 düyməsi virtual maşının enerjisini ACPI portu ilə həqiqətən kəsir.
 
 **Pəncərələr.** Hər pəncərədə üç düymə var: böyüt, gizlət, bağla. Başlığa iki dəfə klik və ya
-`Ctrl+↑` də böyüdür. Sağ-alt küncdən dartıb ölçünü dəyişmək olur. Terminalın ölçüsü dəyişəndə
+`Ctrl+↑` də böyüdür. `Ctrl+←` və `Ctrl+→` pəncərəni ekranın sol və ya sağ yarısına
+yapışdırır, `Ctrl+↓` əvvəlki ölçüyə qaytarır. Pəncərəni siçanla ekranın kənarına aparıb
+buraxmaq da eyni şeyi edir (yuxarı kənar böyüdür). Sağ-alt küncdən dartıb ölçünü dəyişmək olur. Terminalın ölçüsü dəyişəndə
 içindəki mətn itmir. Sağ yuxarıda bildirişlər çıxır (proses bitəndə, ayar dəyişəndə) və beş
 saniyədən sonra özü yox olur. Masaüstündə sağ klik kiçik menyu açır: terminal, fayllar, yeni
 qeyd, axtarış, növbəti divar kağızı, kilid. Pəncərənin üstündə isə böyüt, gizlət, bağla.
+
+![Təqvim](teqvim.png)
+
+Dokdakı saata klik təqvimi açır: ayın günləri, bu gün seçilmiş, həftə sonu qırmızı. Oxlarla və
+ya `<` `>` düymələri ilə ay dəyişir. Qabıqda `təqvim` əmri də var.
+
+![Pəncərələr yan-yana](yapisma.png)
 
 ![Saat](saat.png)
 
@@ -103,7 +112,8 @@ saxlayır. `Ctrl+S` saxlayır, `Ctrl+R` faylı ayrıca proses kimi işə salır,
 `Shift` + oxlar seçir, `Ctrl+A` hamısını seçir, `Ctrl+C` / `Ctrl+X` / `Ctrl+V` kopyalayır, kəsir,
 yapışdırır. Mübadilə buferi sistem üçün birdir: Qeyd-də kopyaladığını qabığa da yapışdırmaq
 olur. `Ctrl+F` axtarışdır: yazdıqca tapır, Enter növbətiyə keçir, sonda başa qayıdır, böyük-kiçik
-hərf fərqi yoxdur.
+hərf fərqi yoxdur. `Ctrl+Z` geri alır: hər pəncərədə 16 addım, ardıcıl yazılan hərflər bir
+addım sayılır.
 Mətn yaddaşda Unicode kodları kimi durur, diskə UTF-8 gedir, ona görə ə, ş, ğ heç bir
 problemsiz işləyir.
 
