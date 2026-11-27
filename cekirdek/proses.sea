@@ -520,10 +520,10 @@ funksiya proses_fayldan(yol)
     əgər ino == 0 onda qaytar -4
     dəyişən nd = sf_inode_oxu(ino)
     əgər nd[İ_NÖV] != 1 onda qaytar -4
-    dəyişən tam = yol
+    dəyişən tam_yol = yol
     əgər deyil yol.başlayır("/") onda
         dəyişən q = sf_yol_mətni(cari_qovluq)
-        əgər q == "/" onda tam = "/" + yol yoxsa tam = q + "/" + yol
+        əgər q == "/" onda tam_yol = "/" + yol yoxsa tam_yol = q + "/" + yol
     bitdi
-    qaytar proses_başlat(sf_fayl_mətni(nd), tam)
+    qaytar proses_başlat(sf_fayl_mətni(nd), tam_yol)
 bitdi

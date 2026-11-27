@@ -25,6 +25,60 @@ funksiya qr_başla(bm)
     qaytar doğru
 bitdi
 
+# ---------------- ikiqat bufer ----------------
+# Ekran əvvəlcə yaddaşdakı arxa buferə çəkilir, sonra bir dəfəyə kadr
+# buferinə köçürülür: yarımçıq kadr görünmür, titrəmə olmur.
+QR_ARXA = 0x30000000
+qr_ön = 0
+
+funksiya qr_arxaya()
+    əgər qr_ön != 0 onda qaytar boş
+    qr_ön = qr_fb
+    qr_fb = QR_ARXA
+bitdi
+
+# Arxa buferin y0..y1 sətirlərini ekrana köçürür
+funksiya qr_önə(y0, y1)
+    əgər qr_ön == 0 onda qaytar boş
+    qr_fb = qr_ön
+    qr_ön = 0
+    əgər y0 < 0 onda y0 = 0
+    əgər y1 > qr_hünd onda y1 = qr_hünd
+    dəyişən n = qr_en >> 1
+    dövr y = y0-dan y1 - 1-ə qədər
+        dəyişən m = QR_ARXA + y * qr_sətir
+        dəyişən h = qr_fb + y * qr_sətir
+        dövr k = 0-dan n - 1-ə qədər
+            __yaz64(h + k * 8, __oxu64(m + k * 8))
+        bitdi
+    bitdi
+bitdi
+
+# Arxa buferin bir düzbucaqlısını ekrana köçürür
+funksiya qr_önə_sahə(x, y, en, hünd)
+    əgər qr_ön == 0 onda qaytar boş
+    qr_fb = qr_ön
+    qr_ön = 0
+    əgər x < 0 onda
+        en += x
+        x = 0
+    bitdi
+    əgər y < 0 onda
+        hünd += y
+        y = 0
+    bitdi
+    əgər x + en > qr_en onda en = qr_en - x
+    əgər y + hünd > qr_hünd onda hünd = qr_hünd - y
+    əgər en <= 0 və_ya hünd <= 0 onda qaytar boş
+    dövr yy = y-dən y + hünd - 1-ə qədər
+        dəyişən m = QR_ARXA + yy * qr_sətir + x * 4
+        dəyişən h = qr_fb + yy * qr_sətir + x * 4
+        dövr k = 0-dan en - 1-ə qədər
+            __yaz32(h + k * 4, __oxu32(m + k * 4))
+        bitdi
+    bitdi
+bitdi
+
 funksiya qr_piksel(x, y, rəng)
     əgər x < 0 və_ya y < 0 və_ya x >= qr_en və_ya y >= qr_hünd onda qaytar boş
     __yaz32(qr_fb + y * qr_sətir + x * 4, rəng)

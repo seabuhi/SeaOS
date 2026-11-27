@@ -22,6 +22,7 @@ yüklə "kesme"
 yüklə "qeyd"
 yüklə "seaicra"
 yüklə "proses"
+yüklə "proqramlar"
 
 # ---------------- boot məlumatı (yükləyici 0x500-ə yazır) ----------------
 BM = 0x500
@@ -292,6 +293,7 @@ funksiya saat_tik_yoxla()
         son_saat_tik = t
         saat_yenilə()
         saat_pəncərəsi_yenilə()
+        proqramlar_saniyə()
     bitdi
 bitdi
 
@@ -447,7 +449,9 @@ funksiya simvol_gözlə()
                         ekran_köhnə = yalan
                         ekran_yenilə()
                     yoxsa
+                        dəyişən hlt_t0 = __saat_mikros()
                         __dayan()
+                        mon_boş_mk += __saat_mikros() - hlt_t0
                     bitdi
                 bitdi
             bitdi
@@ -1185,6 +1189,12 @@ funksiya əmri_işlət(sətir)
         əmr_proseslər()
     yoxsa əgər əmr == "dayandır" və_ya əmr == "dayandir" və_ya əmr == "kill" onda
         əmr_dayandır(hissə)
+    yoxsa əgər əmr == "kalkulyator" onda
+        əgər qr_var onda klk_aç()
+    yoxsa əgər əmr == "monitor" onda
+        əgər qr_var onda mon_aç()
+    yoxsa əgər əmr == "ayarlar" onda
+        əgər qr_var onda ay_aç()
     yoxsa əgər əmr == "fayllar" onda
         əgər qr_var onda fm_aç_pəncərə() yoxsa göstər("Fayl meneceri yalnız qrafika rejimində işləyir")
     yoxsa əgər əmr == "disk" onda
@@ -1267,6 +1277,9 @@ yoxsa
 bitdi
 göstər("  'kömək' yazıb Enter basın.")
 göstər("")
+mon_qur()
+ay_yüklə()
+əgər qr_var və (ay_mövzu != 0 və_ya ay_aksent != 0) onda ekran_yenilə()
 
 nə qədər ki doğru
     əgər qr_var onda saat_çək()

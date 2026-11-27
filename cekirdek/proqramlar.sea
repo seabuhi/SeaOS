@@ -1,0 +1,731 @@
+# ===============================================================
+#  SeaOS proqramları: Kalkulyator, Sistem monitoru, Ayarlar
+#
+#  Pəncərə növləri: 6 kalkulyator, 7 monitor, 8 ayarlar.
+#  Hər biri bir nüsxədə açılır: ikinci dəfə açanda mövcud pəncərə
+#  önə gəlir.
+# ===============================================================
+
+RƏQ = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
+
+# Dinamik (qutulu) ədədi xam tipli ədədə çevirir: yaddaşa yazıb geri oxuyur.
+# __böl / __qalıq xam ədəd gözləyir.
+XAM_YER = 0x507F00
+funksiya xam(v)
+    __yaz64(XAM_YER, v)
+    qaytar __oxu64(XAM_YER)
+bitdi
+
+funksiya mütləq(v)
+    dəyişən x = xam(v)
+    əgər x < 0 onda qaytar 0 - x
+    qaytar x
+bitdi
+
+# Verilən növdə canlı pəncərə varsa onu qaytarır
+funksiya növ_pəncərəsi(növ)
+    dövr i = 0-dan pən_say - 1-ə qədər
+        əgər pcanlı(i) == 1 və pnöv(i) == növ onda qaytar i
+    bitdi
+    qaytar -1
+bitdi
+
+funksiya tək_aç(növ, başlıq, en, hünd)
+    dəyişən v = növ_pəncərəsi(növ)
+    əgər v >= 0 onda
+        pəncərə_göstər_i(v)
+        ekran_yenilə()
+        qaytar v
+    bitdi
+    dəyişən x = __böl(qr_en - en, 2) + pən_say * 24
+    dəyişən y = __böl(qr_hünd - hünd - TAPAQ_HÜND, 2) + pən_say * 18
+    əgər y < 20 onda y = 20
+    dəyişən i = pəncərə_yarat(növ, başlıq, x, y, en, hünd, "")
+    əgər i >= 0 onda ekran_yenilə()
+    qaytar i
+bitdi
+
+# Pəncərənin yalnız öz sahəsini arxa buferdə çəkib ekrana köçürür
+funksiya pəncərə_hamar_yenilə(i)
+    əgər deyil pəncərə_görünür(i) onda qaytar boş
+    əgər menyu_açıq və_ya üstü_örtülüdür(i) onda qaytar boş
+    sıçan_sil()
+    sıçan_kilid = doğru
+    qr_arxaya()
+    məzmun_çək(i)
+    qr_önə_sahə(px(i), py(i) + BAŞLIQ_HÜND, pen(i), ph(i) - BAŞLIQ_HÜND)
+    sıçan_kilid = yalan
+    sıçan_çək()
+bitdi
+
+# ===============================================================
+#  Kalkulyator
+#  Ədədlər tam ədəd kimi saxlanır, 10000-ə vurulmuş (4 onluq rəqəm):
+#  üzən nöqtəsiz, yuvarlaqlaşdırma sürprizləri olmadan.
+# ===============================================================
+KLK_S = 10000
+KLK_HƏDD = 99999999999999
+# Ekrandakı ədəd: mütləq qiyməti (10000-ə vurulmuş), işarəsi, vergül və
+# vergüldən sonra yazılmış rəqəm sayı. Mətn ayrıştırılmır — hamısı ədəddir.
+klk_mut = 0
+klk_mənfi = yalan
+klk_vergüllü = yalan
+klk_ks = 0
+klk_acc = 0
+klk_op = 0
+klk_yeni = doğru
+klk_ifadə = ""
+klk_xəta = ""
+klk_basılı = -1
+KLK_YAZI = ["C", "±", "%", "÷", "7", "8", "9", "×", "4", "5", "6", "-", "1", "2", "3", "+", "0", "", ",", "="]
+KLK_OP_YAZI = ["", "+", "-", "×", "÷"]
+klk_gx = 0
+klk_gy = 0
+klk_bw = 0
+klk_bh = 0
+
+funksiya klk_aç() => tək_aç(6, "Kalkulyator", 400, 600)
+
+funksiya klk_on_üstü(n)
+    dəyişən r = 1
+    dəyişən k = 0
+    nə qədər ki k < n
+        r = r * 10
+        k += 1
+    bitdi
+    qaytar r
+bitdi
+
+# Tam hissəni üçlük qruplarla yazır: 1 234 567
+funksiya klk_qrup(n)
+    əgər n == 0 onda qaytar "0"
+    dəyişən r = ""
+    dəyişən say = 0
+    nə qədər ki n > 0
+        əgər say > 0 və __qalıq(say, 3) == 0 onda r = " " + r
+        r = RƏQ[__qalıq(n, 10)] + r
+        n = __böl(n, 10)
+        say += 1
+    bitdi
+    qaytar r
+bitdi
+
+# Mütləq qiymət + işarə + göstəriləcək onluq rəqəm sayı → mətn
+funksiya klk_mətn(mut, mənfi, vergüllü, ks)
+    dəyişən m = klk_qrup(__böl(mut, KLK_S))
+    əgər vergüllü onda
+        m += ","
+        dəyişən k = __qalıq(mut, KLK_S)
+        dəyişən j = 1
+        nə qədər ki j <= ks
+            m += RƏQ[__qalıq(__böl(k, klk_on_üstü(4 - j)), 10)]
+            j += 1
+        bitdi
+    bitdi
+    əgər mənfi onda m = "-" + m
+    qaytar m
+bitdi
+
+# Kəsr hissəsindəki mənalı rəqəm sayı (sondakı sıfırlar sayılmır)
+funksiya klk_mənalı(mut)
+    dəyişən k = __qalıq(mut, KLK_S)
+    əgər k == 0 onda qaytar 0
+    dəyişən n = 4
+    nə qədər ki __qalıq(k, 10) == 0
+        k = __böl(k, 10)
+        n -= 1
+    bitdi
+    qaytar n
+bitdi
+
+funksiya klk_mütləq(v)
+    əgər v < 0 onda qaytar 0 - v
+    qaytar v
+bitdi
+
+funksiya klk_yaz(v)
+    dəyişən a = klk_mütləq(v)
+    dəyişən n = klk_mənalı(a)
+    qaytar klk_mətn(a, v < 0, n > 0, n)
+bitdi
+
+funksiya klk_cari()
+    əgər klk_mənfi onda qaytar 0 - klk_mut
+    qaytar klk_mut
+bitdi
+
+# Ekrana bir qiymət qoyur (nəticə göstəriləndə)
+funksiya klk_qoy(v)
+    klk_mut = klk_mütləq(v)
+    klk_mənfi = v < 0
+    klk_ks = klk_mənalı(klk_mut)
+    klk_vergüllü = klk_ks > 0
+bitdi
+
+funksiya klk_giriş_mətni() => klk_mətn(klk_mut, klk_mənfi, klk_vergüllü, klk_ks)
+
+funksiya klk_vur(a, b)
+    dəyişən x = klk_mütləq(a)
+    dəyişən y = klk_mütləq(b)
+    dəyişən r = __böl(x, KLK_S) * y + __böl(__qalıq(x, KLK_S) * y, KLK_S)
+    əgər (a < 0) != (b < 0) onda r = 0 - r
+    qaytar r
+bitdi
+
+funksiya klk_böl(a, b)
+    dəyişən x = klk_mütləq(a)
+    dəyişən y = klk_mütləq(b)
+    dəyişən r = __böl(x, y) * KLK_S + __böl(__qalıq(x, y) * KLK_S, y)
+    əgər (a < 0) != (b < 0) onda r = 0 - r
+    qaytar r
+bitdi
+
+funksiya klk_hesabla(a, op, b)
+    dəyişən r = b
+    əgər op == 1 onda r = a + b
+    əgər op == 2 onda r = a - b
+    əgər op == 3 onda
+        əgər klk_mütləq(a) > KLK_S * 1000000 və klk_mütləq(b) > KLK_S * 1000000 onda
+            klk_xəta = "Çox böyük ədəd"
+            qaytar 0
+        bitdi
+        r = klk_vur(a, b)
+    bitdi
+    əgər op == 4 onda
+        əgər b == 0 onda
+            klk_xəta = "Sıfıra bölmək olmaz"
+            qaytar 0
+        bitdi
+        r = klk_böl(a, b)
+    bitdi
+    əgər klk_mütləq(r) > KLK_HƏDD * KLK_S onda klk_xəta = "Çox böyük ədəd"
+    qaytar r
+bitdi
+
+funksiya klk_sıfırla()
+    klk_qoy(0)
+    klk_acc = 0
+    klk_op = 0
+    klk_yeni = doğru
+    klk_ifadə = ""
+    klk_xəta = ""
+bitdi
+
+funksiya klk_təzə_giriş()
+    əgər klk_xəta != "" onda klk_sıfırla()
+    əgər klk_yeni onda
+        klk_qoy(0)
+        klk_yeni = yalan
+    bitdi
+bitdi
+
+funksiya klk_rəqəm(d)
+    klk_təzə_giriş()
+    əgər klk_vergüllü onda
+        əgər klk_ks >= 4 onda qaytar boş
+        klk_ks += 1
+        klk_mut += d * klk_on_üstü(4 - klk_ks)
+    yoxsa
+        əgər __böl(klk_mut, KLK_S) >= 100000000000 onda qaytar boş
+        klk_mut = klk_mut * 10 + d * KLK_S
+    bitdi
+bitdi
+
+funksiya klk_vergül()
+    klk_təzə_giriş()
+    klk_vergüllü = doğru
+bitdi
+
+funksiya klk_əməl(op)
+    əgər klk_xəta != "" onda qaytar boş
+    dəyişən cari = klk_cari()
+    əgər klk_op != 0 və deyil klk_yeni onda
+        klk_acc = klk_hesabla(klk_acc, klk_op, cari)
+    yoxsa əgər klk_op == 0 onda
+        klk_acc = cari
+    bitdi
+    əgər klk_xəta != "" onda qaytar boş
+    klk_op = op
+    klk_yeni = doğru
+    klk_qoy(klk_acc)
+    klk_ifadə = klk_yaz(klk_acc) + " " + KLK_OP_YAZI[op]
+bitdi
+
+funksiya klk_bərabər()
+    əgər klk_xəta != "" və_ya klk_op == 0 onda qaytar boş
+    dəyişən cari = klk_cari()
+    dəyişən n = klk_hesabla(klk_acc, klk_op, cari)
+    klk_ifadə = klk_yaz(klk_acc) + " " + KLK_OP_YAZI[klk_op] + " " + klk_yaz(cari) + " ="
+    əgər klk_xəta != "" onda qaytar boş
+    klk_qoy(n)
+    klk_acc = n
+    klk_op = 0
+    klk_yeni = doğru
+bitdi
+
+funksiya klk_işarə()
+    əgər klk_xəta != "" onda qaytar boş
+    klk_mənfi = deyil klk_mənfi
+    əgər klk_yeni və klk_op == 0 onda klk_acc = klk_cari()
+bitdi
+
+funksiya klk_faiz()
+    əgər klk_xəta != "" onda qaytar boş
+    dəyişən v = __böl(klk_cari(), 100)
+    əgər klk_op == 1 və_ya klk_op == 2 onda v = klk_vur(klk_acc, v)
+    klk_qoy(v)
+    klk_yeni = doğru
+bitdi
+
+funksiya klk_sil()
+    əgər klk_xəta != "" onda
+        klk_sıfırla()
+        qaytar boş
+    bitdi
+    əgər klk_yeni onda qaytar boş
+    əgər klk_vergüllü onda
+        əgər klk_ks == 0 onda
+            klk_vergüllü = yalan
+        yoxsa
+            dəyişən p = klk_on_üstü(4 - klk_ks)
+            klk_mut -= __qalıq(__böl(klk_mut, p), 10) * p
+            klk_ks -= 1
+        bitdi
+    yoxsa
+        klk_mut = __böl(__böl(klk_mut, KLK_S), 10) * KLK_S
+    bitdi
+    əgər klk_mut == 0 və deyil klk_vergüllü onda klk_mənfi = yalan
+bitdi
+
+funksiya klk_düymə(idx)
+    əgər idx == 0 onda
+        klk_sıfırla()
+    yoxsa əgər idx == 1 onda
+        klk_işarə()
+    yoxsa əgər idx == 2 onda
+        klk_faiz()
+    yoxsa əgər idx == 3 onda
+        klk_əməl(4)
+    yoxsa əgər idx == 7 onda
+        klk_əməl(3)
+    yoxsa əgər idx == 11 onda
+        klk_əməl(2)
+    yoxsa əgər idx == 15 onda
+        klk_əməl(1)
+    yoxsa əgər idx == 16 onda
+        klk_rəqəm(0)
+    yoxsa əgər idx == 18 onda
+        klk_vergül()
+    yoxsa əgər idx == 19 onda
+        klk_bərabər()
+    yoxsa
+        # 4..6 → 7 8 9, 8..10 → 4 5 6, 12..14 → 1 2 3
+        dəyişən sıra = __böl(idx, 4)
+        dəyişən süt = __qalıq(idx, 4)
+        klk_rəqəm((4 - sıra) * 3 - 2 + süt)
+    bitdi
+bitdi
+
+funksiya klk_həndəsə(i)
+    dəyişən x0 = px(i) + 18
+    dəyişən en = pen(i) - 36
+    klk_gx = x0
+    klk_gy = py(i) + BAŞLIQ_HÜND + 14 + 140 + 14
+    klk_bw = __böl(en - 30, 4)
+    klk_bh = __böl(py(i) + ph(i) - 18 - klk_gy - 40, 5)
+bitdi
+
+funksiya klk_çək(i)
+    içəri_təmizlə(i)
+    klk_həndəsə(i)
+    dəyişən x0 = px(i) + 18
+    dəyişən en = pen(i) - 36
+    dəyişən y0 = py(i) + BAŞLIQ_HÜND + 14
+    qr_yumru(x0, y0, en, 140, 16, 0x070B14, 255)
+    qr_yumru_çərçivə(x0, y0, en, 140, 16, R_KƏNAR, 160)
+    əgər klk_ifadə != "" onda
+        dəyişən iw = qr_mətn_eni_aa(klk_ifadə)
+        qr_mətn_aa(x0 + en - 18 - iw, y0 + 14, klk_ifadə, R_MƏTN_SÖNÜK, -1)
+    bitdi
+    dəyişən m = klk_giriş_mətni()
+    dəyişən rəng = R_MƏTN
+    əgər klk_xəta != "" onda
+        m = klk_xəta
+        rəng = R_QIRMIZI
+    bitdi
+    dəyişən ölçü = 60
+    nə qədər ki ölçü > 22 və qr_yazı_eni(m, ölçü) > en - 36
+        ölçü -= 6
+    bitdi
+    dəyişən w = qr_yazı_eni(m, ölçü)
+    qr_yazı(x0 + en - 18 - w, y0 + 140 - ölçü - 22, m, ölçü, rəng)
+    dövr idx = 0-dan 19-a qədər
+        əgər idx != 17 onda
+            dəyişən sıra = __böl(idx, 4)
+            dəyişən süt = __qalıq(idx, 4)
+            dəyişən bx = klk_gx + süt * (klk_bw + 10)
+            dəyişən by = klk_gy + sıra * (klk_bh + 10)
+            dəyişən bw = klk_bw
+            əgər idx == 16 onda bw = klk_bw * 2 + 10
+            dəyişən fon = 0x1A2234
+            əgər idx < 3 onda fon = 0x2A3550
+            əgər süt == 3 onda fon = R_AKSENT
+            əgər idx == 19 onda fon = 0x10B981
+            dəyişən alfa = 255
+            əgər süt == 3 və idx != 19 və klk_yeni və klk_op != 0 və KLK_YAZI[idx] == KLK_OP_YAZI[klk_op] onda alfa = 150
+            əgər idx == klk_basılı onda alfa = 170
+            qr_yumru(bx, by, bw, klk_bh, 14, fon, alfa)
+            qr_doldur_alfa(bx + 14, by + 1, bw - 28, 1, 0xFFFFFF, 40)
+            dəyişən y = KLK_YAZI[idx]
+            dəyişən yö = 28
+            dəyişən tw = qr_yazı_eni(y, yö)
+            qr_yazı(bx + __böl(bw - tw, 2), by + __böl(klk_bh - yö, 2) - 2, y, yö, 0xFFFFFF)
+        bitdi
+    bitdi
+bitdi
+
+funksiya klk_klik(i, x, y)
+    klk_həndəsə(i)
+    dövr idx = 0-dan 19-a qədər
+        əgər idx != 17 onda
+            dəyişən bx = klk_gx + __qalıq(idx, 4) * (klk_bw + 10)
+            dəyişən by = klk_gy + __böl(idx, 4) * (klk_bh + 10)
+            dəyişən bw = klk_bw
+            əgər idx == 16 onda bw = klk_bw * 2 + 10
+            əgər sahədədir(x, y, bx, by, bw, klk_bh) onda
+                klk_düymə(idx)
+                klk_basılı = idx
+                pəncərə_hamar_yenilə(i)
+                klk_basılı = -1
+                qaytar boş
+            bitdi
+        bitdi
+    bitdi
+bitdi
+
+funksiya klk_klaviş(i, c)
+    əgər c == 23 onda
+        pəncərə_bağla(i)
+        ekran_yenilə()
+        qaytar boş
+    bitdi
+    əgər c >= 48 və c <= 57 onda
+        klk_rəqəm(c - 48)
+    yoxsa əgər c == 43 onda
+        klk_əməl(1)
+    yoxsa əgər c == 45 onda
+        klk_əməl(2)
+    yoxsa əgər c == 42 və_ya c == 120 onda
+        klk_əməl(3)
+    yoxsa əgər c == 47 onda
+        klk_əməl(4)
+    yoxsa əgər c == 61 və_ya c == 10 və_ya c == 13 onda
+        klk_bərabər()
+    yoxsa əgər c == 44 və_ya c == 46 onda
+        klk_vergül()
+    yoxsa əgər c == 8 onda
+        klk_sil()
+    yoxsa əgər c == 37 onda
+        klk_faiz()
+    yoxsa əgər c == 99 və_ya c == 67 və_ya c == 27 və_ya c == K_SİL onda
+        klk_sıfırla()
+    yoxsa
+        qaytar boş
+    bitdi
+    pəncərə_hamar_yenilə(i)
+bitdi
+
+# ===============================================================
+#  Sistem monitoru
+#  Prosessor yükü: boş dövrdə (hlt ilə yatarkən) keçən vaxt ölçülür,
+#  saniyədə bir dəfə "məşğul" payı hesablanır.
+# ===============================================================
+MON_N = 60
+mon_boş_mk = 0
+mon_son_mk = 0
+mon_son_boş = 0
+mon_tarix = []
+mon_yer = 0
+mon_yük = 0
+
+funksiya mon_aç() => tək_aç(7, "Sistem monitoru", 760, 640)
+
+funksiya mon_qur()
+    mon_tarix = []
+    dövr k = 0-dan MON_N - 1-ə qədər
+        mon_tarix.əlavə_et(0)
+    bitdi
+    mon_son_mk = __saat_mikros()
+    mon_son_boş = mon_boş_mk
+bitdi
+
+# Saniyədə bir çağırılır
+funksiya mon_ölç()
+    əgər uzunluq(mon_tarix) != MON_N onda mon_qur()
+    dəyişən t = __saat_mikros()
+    dəyişən dt = t - mon_son_mk
+    əgər dt <= 0 onda qaytar boş
+    dəyişən yatıb = mon_boş_mk - mon_son_boş
+    dəyişən y = 100 - __böl(yatıb * 100, dt)
+    əgər y < 0 onda y = 0
+    əgər y > 100 onda y = 100
+    mon_yük = y
+    mon_tarix[mon_yer] = y
+    mon_yer = __qalıq(mon_yer + 1, MON_N)
+    mon_son_mk = t
+    mon_son_boş = mon_boş_mk
+bitdi
+
+funksiya mon_vaxt(san_g)
+    dəyişən san = xam(san_g)
+    dəyişən s = __qalıq(san, 60)
+    dəyişən d = __qalıq(__böl(san, 60), 60)
+    dəyişən st = __böl(san, 3600)
+    əgər st > 0 onda qaytar "${st} saat ${d} dəq"
+    əgər d > 0 onda qaytar "${d} dəq ${s} san"
+    qaytar "${s} san"
+bitdi
+
+funksiya mon_kart(x, y, en, başlıq, dəyər)
+    qr_yumru(x, y, en, 74, 12, 0xFFFFFF, 10)
+    qr_mətn_aa(x + 16, y + 10, başlıq, R_MƏTN_SÖNÜK, -1)
+    qr_yazı(x + 16, y + 38, dəyər, 22, R_MƏTN)
+bitdi
+
+funksiya mon_çək(i)
+    içəri_təmizlə(i)
+    əgər uzunluq(mon_tarix) != MON_N onda mon_qur()
+    dəyişən x = px(i) + 22
+    dəyişən en = pen(i) - 44
+    dəyişən y = py(i) + BAŞLIQ_HÜND + 18
+    qr_mətn_aa(x, y, "Prosessor", R_MƏTN_SÖNÜK, -1)
+    dəyişən ym = "${mon_yük}%"
+    qr_yazı(x + en - qr_yazı_eni(ym, 30), y - 6, ym, 30, R_MƏTN)
+    # son 60 saniyənin qrafiki
+    dəyişən gy = y + AA_HÜND + 14
+    dəyişən gh = 150
+    qr_yumru(x, gy, en, gh, 12, 0x070B14, 255)
+    dövr k = 1-dən 3-ə qədər
+        qr_doldur_alfa(x + 8, gy + __böl(gh * k, 4), en - 16, 1, 0xFFFFFF, 18)
+    bitdi
+    dəyişən sw = __böl(en - 16, MON_N)
+    dövr k = 0-dan MON_N - 1-ə qədər
+        dəyişən v = xam(mon_tarix[__qalıq(mon_yer + k, MON_N)])
+        dəyişən h = __böl((gh - 16) * v, 100)
+        əgər h < 2 onda h = 2
+        dəyişən bx = x + 8 + k * sw
+        qr_doldur(bx, gy + gh - 8 - h, sw - 2, h, R_AKSENT)
+        qr_doldur_alfa(bx, gy + gh - 8 - h, sw - 2, 2, 0xFFFFFF, 90)
+    bitdi
+    # kartlar
+    dəyişən ky = gy + gh + 18
+    dəyişən kw = __böl(en - 24, 3)
+    mon_kart(x, ky, kw, "İşləmə vaxtı", mon_vaxt(__böl(tiklər(), 100)))
+    mon_kart(x + kw + 12, ky, kw, "Yaddaş", "${__böl(yaddaş_cəmi(), 1048576)} MB")
+    mon_kart(x + 2 * (kw + 12), ky, kw, "Prosessor", "~${TSC_MHZ} MHz")
+    dəyişən ky2 = ky + 86
+    dəyişən disk = "yoxdur"
+    əgər fs_var onda disk = "${__böl((sb_bloklar - sf_boş_bloklar()) * 100, sb_bloklar)}% dolu"
+    dəyişən açıq = 0
+    dövr j = 0-dan pən_say - 1-ə qədər
+        əgər pcanlı(j) == 1 onda açıq += 1
+    bitdi
+    mon_kart(x, ky2, kw, "Disk (SeaFS)", disk)
+    mon_kart(x + kw + 12, ky2, kw, "Ekran", "${qr_en} × ${qr_hünd}")
+    mon_kart(x + 2 * (kw + 12), ky2, kw, "Pəncərələr", "${açıq}")
+    # proseslər
+    dəyişən py0 = ky2 + 96
+    qr_mətn_aa(x, py0, "Proseslər", R_MƏTN_SÖNÜK, -1)
+    dəyişən sy = py0 + AA_HÜND + 8
+    dəyişən t = tiklər()
+    dəyişən göstərilən = 0
+    dəyişən maks = __böl(py(i) + ph(i) - 16 - sy, AA_HÜND + 6)
+    dövr p = 0-dan uzunluq(pr_ad) - 1-ə qədər
+        əgər pr_canlı[p] == 1 və göstərilən < maks onda
+            dəyişən v = "işləyir"
+            dəyişən vr = R_YAŞIL
+            əgər pr_oyan[p] > t onda
+                v = "yatır"
+                vr = R_SARI
+            bitdi
+            dəyişən ry = sy + göstərilən * (AA_HÜND + 6)
+            qr_yumru(x, ry - 2, en, AA_HÜND + 4, 8, 0xFFFFFF, 8)
+            qr_mətn_aa(x + 14, ry, "${p}", R_MƏTN_SÖNÜK, -1)
+            qr_mətn_aa(x + 70, ry, yol_adı(pr_ad[p]), R_MƏTN, -1)
+            qr_dairə(x + en - 120, ry + __böl(AA_HÜND, 2), 4, vr)
+            qr_mətn_aa(x + en - 106, ry, v, vr, -1)
+            göstərilən += 1
+        bitdi
+    bitdi
+    əgər göstərilən == 0 onda
+        qr_mətn_aa(x + 14, sy, "İşləyən proses yoxdur. Toplar və ya Rəssamı açın.", R_MƏTN_SÖNÜK, -1)
+    bitdi
+bitdi
+
+# ===============================================================
+#  Ayarlar: divar kağızı və aksent rəngi (diskdə saxlanır)
+# ===============================================================
+AY_ADLAR = ["Gecə", "Okean", "Gün batımı", "Meşə", "Bənövşəyi", "Qrafit"]
+AY_ÜST = [0x0A1020, 0x03202B, 0x2A0F1F, 0x0B1F17, 0x160F2E, 0x17191F]
+AY_ALT = [0x05070E, 0x020A10, 0x0B0610, 0x04100B, 0x07050F, 0x08090C]
+AY_İŞ1 = [0x1D4ED8, 0x0EA5E9, 0xF97316, 0x16A34A, 0x7C3AED, 0x475569]
+AY_İŞ2 = [0x0E7490, 0x14B8A6, 0xDB2777, 0x65A30D, 0xC026D3, 0x334155]
+AY_AKSENTLƏR = [0x4F8EF7, 0x8B5CF6, 0x10B981, 0xF59E0B, 0xEC4899, 0xEF4444]
+AY_FAYL = "/sistem/ayarlar.txt"
+ay_mövzu = 0
+ay_aksent = 0
+
+funksiya ay_aç() => tək_aç(8, "Ayarlar", 760, 560)
+
+funksiya ay_tətbiq()
+    R_FON_ÜST = AY_ÜST[ay_mövzu]
+    R_FON_ALT = AY_ALT[ay_mövzu]
+    R_İŞIQ1 = AY_İŞ1[ay_mövzu]
+    R_İŞIQ2 = AY_İŞ2[ay_mövzu]
+    R_AKSENT = AY_AKSENTLƏR[ay_aksent]
+    divar_hazır = yalan
+bitdi
+
+funksiya ay_saxla()
+    əgər deyil fs_var onda qaytar boş
+    əgər sf_tap("/sistem", 1) <= 0 onda sf_yarat("/sistem", 1, 2)
+    dəyişən m = "mövzu=${ay_mövzu}\naksent=${ay_aksent}\n"
+    dəyişən i = sf_tap(AY_FAYL, 1)
+    əgər i <= 0 onda i = sf_yarat(AY_FAYL, 1, 1)
+    əgər i > 0 onda sf_mətn_yaz(sf_inode_oxu(i), m)
+bitdi
+
+funksiya ay_yüklə()
+    əgər deyil fs_var onda qaytar boş
+    dəyişən i = sf_tap(AY_FAYL, 1)
+    əgər i <= 0 onda qaytar boş
+    hər s içində sf_fayl_mətni(sf_inode_oxu(i)).böl("\n")
+        dəyişən h = s.böl("=")
+        əgər uzunluq(h) == 2 onda
+            dəyişən v = mətn_ədəd(h[1])
+            əgər h[0] == "mövzu" və v >= 0 və v < uzunluq(AY_ADLAR) onda ay_mövzu = v
+            əgər h[0] == "aksent" və v >= 0 və v < uzunluq(AY_AKSENTLƏR) onda ay_aksent = v
+        bitdi
+    bitdi
+    ay_tətbiq()
+bitdi
+
+funksiya ay_kart_x(i, k) => px(i) + 22 + __qalıq(k, 3) * 244
+funksiya ay_kart_y(i, k) => py(i) + BAŞLIQ_HÜND + 20 + AA_HÜND + 12 + __böl(k, 3) * 150
+funksiya ay_rəng_x(i, k) => px(i) + 22 + k * 64
+funksiya ay_rəng_y(i) => ay_kart_y(i, 3) + 150 + AA_HÜND + 22
+
+funksiya ay_çək(i)
+    içəri_təmizlə(i)
+    dəyişən x = px(i) + 22
+    qr_mətn_aa(x, py(i) + BAŞLIQ_HÜND + 20, "Divar kağızı", R_MƏTN_SÖNÜK, -1)
+    dövr k = 0-dan uzunluq(AY_ADLAR) - 1-ə qədər
+        dəyişən kx = ay_kart_x(i, k)
+        dəyişən ky = ay_kart_y(i, k)
+        qr_yumru_qrad(kx, ky, 228, 100, 12, AY_ÜST[k], AY_ALT[k])
+        qr_yumru(kx + 22, ky + 14, 70, 50, 25, AY_İŞ1[k], 120)
+        qr_yumru(kx + 140, ky + 44, 64, 44, 22, AY_İŞ2[k], 100)
+        əgər k == ay_mövzu onda
+            qr_yumru_çərçivə(kx - 3, ky - 3, 234, 106, 14, R_AKSENT, 255)
+            qr_yumru_çərçivə(kx - 2, ky - 2, 232, 104, 13, R_AKSENT, 255)
+        bitdi
+        dəyişən rəng = R_MƏTN_SÖNÜK
+        əgər k == ay_mövzu onda rəng = R_MƏTN
+        qr_mətn_aa(kx + 4, ky + 108, AY_ADLAR[k], rəng, -1)
+    bitdi
+    dəyişən ry = ay_rəng_y(i)
+    qr_mətn_aa(x, ry - AA_HÜND - 12, "Aksent rəngi", R_MƏTN_SÖNÜK, -1)
+    dövr k = 0-dan uzunluq(AY_AKSENTLƏR) - 1-ə qədər
+        dəyişən cx = ay_rəng_x(i, k) + 22
+        əgər k == ay_aksent onda qr_dairə(cx, ry + 22, 26, 0xFFFFFF)
+        qr_dairə(cx, ry + 22, 22, AY_AKSENTLƏR[k])
+    bitdi
+    dəyişən qeyd = "Seçim diskdə saxlanır: " + AY_FAYL
+    əgər deyil fs_var onda qeyd = "Disk yoxdur: seçim yalnız bu açılış üçündür"
+    qr_mətn_aa(x, py(i) + ph(i) - AA_HÜND - 18, qeyd, R_MƏTN_SÖNÜK, -1)
+bitdi
+
+funksiya ay_klik(i, x, y)
+    dövr k = 0-dan uzunluq(AY_ADLAR) - 1-ə qədər
+        əgər sahədədir(x, y, ay_kart_x(i, k), ay_kart_y(i, k), 228, 100 + AA_HÜND) onda
+            əgər k != ay_mövzu onda
+                ay_mövzu = k
+                ay_tətbiq()
+                ay_saxla()
+                ekran_yenilə()
+            bitdi
+            qaytar boş
+        bitdi
+    bitdi
+    dəyişən ry = ay_rəng_y(i)
+    dövr k = 0-dan uzunluq(AY_AKSENTLƏR) - 1-ə qədər
+        əgər sahədədir(x, y, ay_rəng_x(i, k), ry, 48, 48) onda
+            əgər k != ay_aksent onda
+                ay_aksent = k
+                R_AKSENT = AY_AKSENTLƏR[k]
+                ay_saxla()
+                ekran_yenilə()
+            bitdi
+            qaytar boş
+        bitdi
+    bitdi
+bitdi
+
+# Klaviatura: oxlarla mövzu seçmək
+funksiya ay_klaviş(i, c)
+    əgər c == 23 onda
+        pəncərə_bağla(i)
+        ekran_yenilə()
+        qaytar boş
+    bitdi
+    dəyişən n = uzunluq(AY_ADLAR)
+    əgər c == K_SAĞ onda
+        ay_mövzu = __qalıq(ay_mövzu + 1, n)
+    yoxsa əgər c == K_SOL onda
+        ay_mövzu = __qalıq(ay_mövzu + n - 1, n)
+    yoxsa
+        qaytar boş
+    bitdi
+    ay_tətbiq()
+    ay_saxla()
+    ekran_yenilə()
+bitdi
+
+# ---------------- ümumi marşrut ----------------
+funksiya app_çək(i)
+    dəyişən n = pnöv(i)
+    əgər n == 6 onda klk_çək(i)
+    əgər n == 7 onda mon_çək(i)
+    əgər n == 8 onda ay_çək(i)
+bitdi
+
+funksiya app_klaviş(i, c)
+    dəyişən n = pnöv(i)
+    əgər n == 6 onda
+        klk_klaviş(i, c)
+        qaytar doğru
+    bitdi
+    əgər n == 8 onda
+        ay_klaviş(i, c)
+        qaytar doğru
+    bitdi
+    əgər n == 7 və c == 23 onda
+        pəncərə_bağla(i)
+        ekran_yenilə()
+        qaytar doğru
+    bitdi
+    qaytar yalan
+bitdi
+
+funksiya app_klik(i, x, y)
+    dəyişən n = pnöv(i)
+    əgər n == 6 onda klk_klik(i, x, y)
+    əgər n == 8 onda ay_klik(i, x, y)
+bitdi
+
+# Saniyədə bir: monitor ölçür və açıqdırsa yenilənir
+funksiya proqramlar_saniyə()
+    mon_ölç()
+    dəyişən m = növ_pəncərəsi(7)
+    əgər m >= 0 onda pəncərə_hamar_yenilə(m)
+bitdi

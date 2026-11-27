@@ -119,9 +119,9 @@ kons_kod = []
 kons_rəngi = []
 
 funksiya menyu_qur()
-    menyu_adlar = ["Fayllar", "Qeyd — redaktor", "Saat", "Kömək", "Haqqında", "Yaddaş xəritəsi", "Paketlər", "Ekranı təmizlə"]
-    menyu_əmrlər = ["", "", "", "komek", "", "yaddas", "paket siyahi", "temizle"]
-    menyu_növlər = [3, 4, 2, 0, 1, 0, 0, 0]
+    menyu_adlar = ["Fayllar", "Qeyd — redaktor", "Kalkulyator", "Sistem monitoru", "Ayarlar", "Saat", "Kömək", "Haqqında", "Ekranı təmizlə"]
+    menyu_əmrlər = ["", "", "", "", "", "", "komek", "", "temizle"]
+    menyu_növlər = [3, 4, 6, 7, 8, 2, 0, 1, 0]
 bitdi
 
 # Mətni verilən simvol sayına qədər kəsir (sığmayanda sonuna nöqtələr qoyur)
@@ -331,9 +331,10 @@ bitdi
 #  Proqramlar: masaüstü nişanları və dokda sancılmış düymələr
 #  Nişanlar (loqolar) kodla çəkilir: qradientli yumru kvadrat + simvol.
 # ===============================================================
-APP_ADLAR = ["Terminal", "Fayllar", "Qeyd", "Saat", "Toplar", "Rəssam", "Haqqında"]
-APP_SAY = 7
-DOK_APP_SAY = 4                  # dokda sancılmış: Terminal, Fayllar, Qeyd, Saat
+APP_ADLAR = ["Terminal", "Fayllar", "Qeyd", "Saat", "Toplar", "Rəssam", "Haqqında", "Kalkulyator", "Monitor", "Ayarlar"]
+APP_SAY = 10
+DOK_APPLAR = [0, 1, 2, 7, 8, 9]  # dokda sancılmış proqramlar
+DOK_APP_SAY = 6
 DOK_İKON = 36
 DOK_İKON_ARA = 46
 MASA_X = 26
@@ -421,6 +422,31 @@ funksiya ikon_çək(id, x, y, s)
         qr_dairə(x + u * 10, y + u * 6, u + 1, 0x10B981)
         qr_dairə(x + u * 6, y + u * 10, u + 1, 0xF59E0B)
         qr_dairə(x + u * 10, y + u * 10, u + 1, 0xEF4444)
+    yoxsa əgər id == 7 onda
+        qr_yumru_qrad(x, y, s, s, k, 0xFB923C, 0xEA580C)
+        qr_yumru(x + u * 3, y + u * 2, u * 10, u * 4, u, 0xFFF7ED, 255)
+        dövr r = 0-dan 2-yə qədər
+            dövr c = 0-dan 2-yə qədər
+                qr_yumru(x + u * 3 + __böl(c * u * 7, 2), y + u * 7 + r * u * 3, u * 3, u * 2, __böl(u, 2), 0xFFEDD5, 230)
+            bitdi
+        bitdi
+    yoxsa əgər id == 8 onda
+        qr_yumru_qrad(x, y, s, s, k, 0x34D399, 0x047857)
+        dəyişən sütun_en = u * 2
+        dövr b = 0-dan 3-ə qədər
+            dəyişən bh = u * (3 + __qalıq(b * 5 + 3, 8))
+            qr_yumru(x + u * 3 + b * (sütun_en + u), y + s - u * 3 - bh, sütun_en, bh, __böl(u, 2), 0xECFDF5, 240)
+        bitdi
+    yoxsa əgər id == 9 onda
+        qr_yumru_qrad(x, y, s, s, k, 0x94A3B8, 0x334155)
+        dəyişən cx = x + __böl(s, 2)
+        dəyişən cy = y + __böl(s, 2)
+        dövr d = 0-dan 3-ə qədər
+            qr_yumru(cx - u, cy - u * 6, u * 2, u * 12, __böl(u, 2), 0xF1F5F9, 255)
+            qr_yumru(cx - u * 6, cy - u, u * 12, u * 2, __böl(u, 2), 0xF1F5F9, 255)
+        bitdi
+        qr_dairə(cx, cy, u * 4, 0xF1F5F9)
+        qr_dairə(cx, cy, u * 2, 0x475569)
     yoxsa
         qr_yumru_qrad(x, y, s, s, k, 0x64748B, 0x1E293B)
         dəyişən m = "S"
@@ -474,6 +500,12 @@ funksiya app_aç(id)
         red_aç("qeydlər.txt")
     yoxsa əgər id == 3 onda
         yeni_pəncərə(2)
+    yoxsa əgər id == 7 onda
+        klk_aç()
+    yoxsa əgər id == 8 onda
+        mon_aç()
+    yoxsa əgər id == 9 onda
+        ay_aç()
     yoxsa əgər id == 4 və_ya id == 5 onda
         dəyişən yol = "/nümunələr/toplar.sea"
         əgər id == 5 onda yol = "/nümunələr/rəssam.sea"
@@ -543,7 +575,7 @@ funksiya tapaq_çək()
     qr_yumru(bx, y + 10, BAŞLAT_EN, DOK_HÜND - 20, 10, R_AKSENT, ba)
     qr_mətn_aa(bx + 22, y + 10 + __böl(DOK_HÜND - 20 - AA_HÜND, 2), "Başlat", 0xFFFFFF, -1)
     dövr a = 0-dan DOK_APP_SAY - 1-ə qədər
-        ikon_çək(a, dok_app_x() + a * DOK_İKON_ARA, y + __böl(DOK_HÜND - DOK_İKON, 2), DOK_İKON)
+        ikon_çək(DOK_APPLAR[a], dok_app_x() + a * DOK_İKON_ARA, y + __böl(DOK_HÜND - DOK_İKON, 2), DOK_İKON)
     bitdi
     dəyişən x = dok_pən_x()
     dövr i = 0-dan pən_say - 1-ə qədər
@@ -592,7 +624,9 @@ bitdi
 funksiya saat_yenilə()
     sıçan_sil()
     sıçan_kilid = doğru
+    qr_arxaya()
     tapaq_çək()
+    qr_önə(dok_y() - 14, qr_hünd)
     sıçan_kilid = yalan
     sıçan_çək()
 bitdi
@@ -687,6 +721,8 @@ funksiya məzmun_çək(i)
         red_çək(i)
     yoxsa əgər pnöv(i) == 5 onda
         kt_köçür(i)
+    yoxsa əgər pnöv(i) >= 6 onda
+        app_çək(i)
     yoxsa
         fm_çək(i)
     bitdi
@@ -717,23 +753,19 @@ bitdi
 funksiya ekran_yenilə()
     sıçan_sil()
     sıçan_kilid = doğru
+    qr_arxaya()
     masaüstü_çək()
     pəncərələri_çək()
     tapaq_çək()
     menyu_çək()
+    qr_önə(0, qr_hünd)
     sıçan_kilid = yalan
     sıçan_çək()
 bitdi
 
 funksiya saat_pəncərəsi_yenilə()
     dövr i = 0-dan pən_say - 1-ə qədər
-        əgər pnöv(i) == 2 və pəncərə_görünür(i) və deyil üstü_örtülüdür(i) onda
-            sıçan_sil()
-            sıçan_kilid = doğru
-            saat_məzmun_çək(i)
-            sıçan_kilid = yalan
-            sıçan_çək()
-        bitdi
+        əgər pnöv(i) == 2 onda pəncərə_hamar_yenilə(i)
     bitdi
 bitdi
 
@@ -892,11 +924,14 @@ funksiya yeni_pəncərə(növ)
     dəyişən i = -1
     əgər növ == 3 onda qaytar fm_aç_pəncərə()
     əgər növ == 4 onda qaytar red_aç("qeydlər.txt")
+    əgər növ == 6 onda qaytar klk_aç()
+    əgər növ == 7 onda qaytar mon_aç()
+    əgər növ == 8 onda qaytar ay_aç()
     əgər növ == 2 onda
         i = pəncərə_yarat(2, "Saat", x, y, 380, 220, "")
     yoxsa
         i = pəncərə_yarat(1, "Haqqında", x, y, 760, 300,
-            "SeaOS 0.7\nSea dilində yazılmış əməliyyat sistemi.\n\nÇəkirdək, sürücülər, qovluq sistemi, qrafika,\npəncərələr, proseslər, redaktor və Sea-nın özü — hamısı bir dildə.\nNə C, nə assembler, nə hazır kitabxana.")
+            "SeaOS 0.8\nSea dilində yazılmış əməliyyat sistemi.\n\nÇəkirdək, sürücülər, qovluq sistemi, qrafika,\npəncərələr, proseslər, redaktor və Sea-nın özü — hamısı bir dildə.\nNə C, nə assembler, nə hazır kitabxana.")
     bitdi
     əgər i >= 0 onda ekran_yenilə()
     qaytar i
@@ -938,7 +973,7 @@ funksiya klik_başla(x, y)
         bitdi
         dövr a = 0-dan DOK_APP_SAY - 1-ə qədər
             əgər sahədədir(x, y, dok_app_x() + a * DOK_İKON_ARA - 4, dy + 6, DOK_İKON + 8, DOK_HÜND - 12) onda
-                app_aç(a)
+                app_aç(DOK_APPLAR[a])
                 qaytar boş
             bitdi
         bitdi

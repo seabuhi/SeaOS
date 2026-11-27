@@ -105,6 +105,7 @@ funksiya klaviş_ötür(c)
         proses_klaviş(fokus, c)
         qaytar doğru
     bitdi
+    əgər n >= 6 onda qaytar app_klaviş(fokus, c)
     qaytar yalan
 bitdi
 
@@ -112,6 +113,7 @@ bitdi
 funksiya pəncərə_içi_klik(n, x, y)
     əgər pnöv(n) == 4 onda red_klik(n, x, y)
     əgər pnöv(n) == 3 onda fm_klik(n, x, y)
+    əgər pnöv(n) >= 6 onda app_klik(n, x, y)
 bitdi
 
 # Yalnız bir pəncərənin məzmununu yenidən çəkir (fokusdakı pəncərə həmişə üstdədir)
@@ -319,7 +321,7 @@ bitdi
 # Faylı redaktorda açır (yoxdursa yaradır). Pəncərənin nömrəsini qaytarır.
 funksiya red_aç(yol)
     dəyişən inode = 0
-    dəyişən tam = yol
+    dəyişən tam_yol = yol
     əgər fs_var onda
         inode = sf_tap(yol, cari_qovluq)
         əgər inode == 0 onda
@@ -331,12 +333,12 @@ funksiya red_aç(yol)
         bitdi
         əgər deyil yol.başlayır("/") onda
             dəyişən q = sf_yol_mətni(cari_qovluq)
-            əgər q == "/" onda tam = "/" + yol yoxsa tam = q + "/" + yol
+            əgər q == "/" onda tam_yol = "/" + yol yoxsa tam_yol = q + "/" + yol
         bitdi
     bitdi
     # artıq açıqdırsa, onu qabağa gətir
     dövr j = 0-dan pən_say - 1-ə qədər
-        əgər pcanlı(j) == 1 və pnöv(j) == 4 və p_mətn[j] == tam onda
+        əgər pcanlı(j) == 1 və pnöv(j) == 4 və p_mətn[j] == tam_yol onda
             pəncərə_göstər_i(j)
             ekran_yenilə()
             qaytar j
@@ -347,7 +349,7 @@ funksiya red_aç(yol)
     dəyişən hünd = __böl(qr_hünd * 62, 100)
     dəyişən x = __böl(qr_en - en, 2) + 40 + (say & 3) * 30
     dəyişən y = 90 + (say & 3) * 30
-    dəyişən i = pəncərə_yarat(4, yol_adı(tam) + " — Qeyd", x, y, en, hünd, tam)
+    dəyişən i = pəncərə_yarat(4, yol_adı(tam_yol) + " — Qeyd", x, y, en, hünd, tam_yol)
     əgər i < 0 onda qaytar -1
     eləvə_sıfırla(i)
     eqoy(i, 7, inode)
