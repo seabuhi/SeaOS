@@ -397,6 +397,55 @@ funksiya veb_bir_yüklə(ünvan)
     qaytar doğru
 bitdi
 
+# Son yüklənmiş cavabın gövdəsini (başlıqsız) SeaFS-ə yazır; yazılan baytları qaytarır
+funksiya veb_saxla(yol)
+    əgər deyil fs_var onda qaytar -1
+    dəyişən n = veb_uzun - veb_başlıq_son
+    əgər n < 0 onda qaytar -1
+    əgər n > SF_MAKS_ÖLÇÜ onda qaytar -2
+    dəyişən i = sf_tap(yol, cari_qovluq)
+    əgər i <= 0 onda i = sf_yarat(yol, cari_qovluq, 1)
+    əgər i <= 0 onda qaytar -1
+    köçür(BUF_FAYL, VEB_BUF + veb_başlıq_son, n)
+    qaytar sf_fayl_yaz_bufer(sf_inode_oxu(i), n)
+bitdi
+
+# Ünvanın son hissəsindən fayl adı: example.com/a/b.html → b.html, example.com → example.com.html
+funksiya veb_fayl_adı(ünvan)
+    dəyişən u = ünvan
+    əgər u.başlayır("http://") onda u = u.kəs(7)
+    dəyişən h = u.böl("/")
+    dəyişən son = h[uzunluq(h) - 1]
+    əgər uzunluq(h) == 1 və_ya son == "" onda qaytar h[0] + ".html"
+    qaytar son
+bitdi
+
+funksiya əmr_endir(hissə)
+    əgər uzunluq(hissə) < 2 onda
+        göstər("İstifadə: endir <ünvan> [fayl]   məsələn: endir info.cern.ch")
+        qaytar boş
+    bitdi
+    əgər şb_ip == 0 onda
+        göstər("Şəbəkə ünvanı yoxdur.")
+        qaytar boş
+    bitdi
+    dəyişən ad = veb_fayl_adı(hissə[1])
+    əgər uzunluq(hissə) > 2 onda ad = hissə[2]
+    dəyişən t0 = __saat_mikros()
+    əgər deyil veb_yüklə(hissə[1]) onda
+        göstər(veb_status)
+        qaytar boş
+    bitdi
+    dəyişən r = veb_saxla(ad)
+    əgər r == -2 onda
+        göstər("Fayl çox böyükdür: ${veb_uzun - veb_başlıq_son} bayt (hədd ${SF_MAKS_ÖLÇÜ})")
+    yoxsa əgər r < 0 onda
+        göstər("Diskə yazmaq alınmadı: ${ad}")
+    yoxsa
+        göstər("${veb_status}  →  ${ad}  (${r} bayt, ${__böl(__saat_mikros() - t0, 1000)} ms)")
+    bitdi
+bitdi
+
 funksiya əmr_veb(hissə)
     əgər uzunluq(hissə) < 2 onda
         göstər("İstifadə: veb <ad[/yol]>   məsələn: veb example.com")

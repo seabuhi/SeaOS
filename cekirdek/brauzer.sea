@@ -235,7 +235,7 @@ funksiya br_çək(i)
     dəyişən st = br_status
     əgər br_seç > 0 və br_seç <= uzunluq(br_keçidlər) onda st = "Keçid [${br_seç}]: " + br_keçidlər[br_seç - 1]
     qr_mətn_aa(x + 8, sy + 4, qısalt(st, __böl(en - 380, AA_EN)), R_MƏTN_SÖNÜK, -1)
-    dəyişən ip = "Ctrl+L ünvan · Tab keçid · Enter aç · Backspace geri"
+    dəyişən ip = "Ctrl+L ünvan · Tab keçid · Enter aç · Backspace geri · Ctrl+S saxla"
     qr_mətn_aa(x + en - 8 - qr_mətn_eni_aa(ip), sy + 4, ip, 0x5B6678, -1)
 bitdi
 
@@ -243,6 +243,15 @@ funksiya br_klaviş(i, c)
     əgər c == 23 onda
         pəncərə_bağla(i)
         ekran_yenilə()
+        qaytar boş
+    bitdi
+    əgər c == 19 onda
+        # Ctrl+S: səhifəni /sənədlər-ə saxla
+        əgər br_ünvan != "" və deyil br_redaktə onda
+            dəyişən ad = "/sənədlər/" + veb_fayl_adı(br_ünvan)
+            dəyişən r = veb_saxla(ad)
+            əgər r >= 0 onda bildir("Səhifə saxlanıldı", ad) yoxsa bildir("Saxlanılmadı", ad)
+        bitdi
         qaytar boş
     bitdi
     əgər c == 12 onda

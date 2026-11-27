@@ -583,7 +583,7 @@ funksiya sətir_oxu()
 bitdi
 
 # ---------------- Tab ilə tamamlama ----------------
-KOMANDALAR = ["brauzer", "veb", "şəbəkə", "ping", "dns", "dhcp", "pci", "təqvim", "kömək", "haqqında", "saat", "yaddaş", "disk", "rəng", "yenidən", "söndür", "kilid", "təmizlə", "menyu", "pəncərə", "bildir", "siyahı", "keç", "qovluq", "qovluq_yarat", "fayl_yarat", "sil", "yaz", "oxu", "qeyd", "fayllar", "kalkulyator", "monitor", "ayarlar", "işlət", "başlat", "proseslər", "dayandır", "paket", "əks", "hesabla", "format"]
+KOMANDALAR = ["endir", "brauzer", "veb", "şəbəkə", "ping", "dns", "dhcp", "pci", "təqvim", "kömək", "haqqında", "saat", "yaddaş", "disk", "rəng", "yenidən", "söndür", "kilid", "təmizlə", "menyu", "pəncərə", "bildir", "siyahı", "keç", "qovluq", "qovluq_yarat", "fayl_yarat", "sil", "yaz", "oxu", "qeyd", "fayllar", "kalkulyator", "monitor", "ayarlar", "işlət", "başlat", "proseslər", "dayandır", "paket", "əks", "hesabla", "format"]
 
 # İki mətnin ortaq başlanğıcı (simvollarla)
 funksiya ortaq_baş(a, b)
@@ -1379,6 +1379,8 @@ funksiya əmri_işlət(sətir)
         əmr_ping(hissə)
     yoxsa əgər əmr == "veb" və_ya əmr == "web" onda
         əmr_veb(hissə)
+    yoxsa əgər əmr == "endir" onda
+        əmr_endir(hissə)
     yoxsa əgər əmr == "brauzer" onda
         əgər qr_var onda
             dəyişən bp = br_aç()
