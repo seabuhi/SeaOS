@@ -82,6 +82,7 @@ K_SİL = 0x1007                   # Delete
 K_SƏH_YUX = 0x1008               # PgUp
 K_SƏH_AŞ = 0x1009                # PgDn
 K_PƏN_KEÇ = 0x100A               # Ctrl+Tab — növbəti pəncərə
+K_F2 = 0x100C                    # F2 — ad dəyiş
 
 düzən_az = yalan                 # klaviatura düzəni: yalan — EN, doğru — AZ
 pən_say = 0

@@ -1,0 +1,28 @@
+// Fayllar: yeni qovluq, yeni fayl, ad dəyişmə, silmə; qabıqda Tab
+<<esc>><<noenter>>
+<<gozle>>
+fayllar
+<<gozle>>
+<<c-n>><<noenter>>
+<<gozle>>
+<<bs>><<bs>><<bs>><<bs>><<bs>><<bs>><<bs>><<bs>><<bs>><<bs>><<bs>><<noenter>>
+Layihələr<<noenter>>
+<<enter>><<noenter>>
+<<c-t>><<noenter>>
+<<gozle>>
+<<sekil:fe1>>
+<<esc>><<noenter>>
+<<del>><<noenter>>
+<<gozle>>
+<<sekil:fe2>>
+<<del>><<noenter>>
+<<gozle>>
+<<sekil:fe3>>
+<<c-w>><<noenter>>
+oxu /sə<<tab>><<noenter>>
+xo<<tab>><<noenter>>
+<<gozle>>
+<<sekil:fe4>>
+<<enter>><<noenter>>
+<<gozle>>
+<<sekil:fe5>>

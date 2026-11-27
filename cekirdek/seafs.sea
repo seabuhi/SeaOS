@@ -449,6 +449,17 @@ funksiya sf_sil(yol, cari)
     qaytar doğru
 bitdi
 
+# Qovluqdakı girişin adını dəyişir: 1 — alındı, 0 — tapılmadı, -1 — belə ad var
+funksiya sf_ad_dəyiş(q, köhnə, yeni)
+    dəyişən vn = sf_inode_oxu(q)
+    dəyişən inom = sf_qovluqda_tap(vn, köhnə)
+    əgər inom == 0 onda qaytar 0
+    əgər sf_qovluqda_tap(vn, yeni) != 0 onda qaytar -1
+    sf_qovluqdan_sil(vn, köhnə)
+    sf_qovluğa_əlavə(sf_inode_oxu(q), yeni, inom)
+    qaytar 1
+bitdi
+
 # Tam yolu mətn kimi qaytarır
 funksiya sf_yol_mətni(i)
     əgər i == 1 onda qaytar "/"

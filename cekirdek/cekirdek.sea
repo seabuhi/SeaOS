@@ -367,6 +367,7 @@ funksiya skan_simvol(s)
         qaytar 0
     bitdi
     əgər s >= 0x80 onda qaytar 0
+    əgər s == 0x3C onda qaytar K_F2
     əgər ctrl onda
         əgər s == 0x39 onda
             düzən_dəyiş()
@@ -544,12 +545,109 @@ funksiya sətir_oxu()
                 yaz(s)
                 __os_boşalt()
             bitdi
+        yoxsa əgər k == 9 onda
+            s = tab_tamamla(s)
         yoxsa əgər k >= 32 və k < 0x1000 onda
             s += simvol(k)
             ekran_simvol(k)
             əgər deyil qr_var onda __kursor()
         bitdi
     bitdi
+bitdi
+
+# ---------------- Tab ilə tamamlama ----------------
+KOMANDALAR = ["kömək", "haqqında", "saat", "yaddaş", "disk", "rəng", "yenidən", "söndür", "kilid", "təmizlə", "menyu", "pəncərə", "bildir", "siyahı", "keç", "qovluq", "qovluq_yarat", "fayl_yarat", "sil", "yaz", "oxu", "qeyd", "fayllar", "kalkulyator", "monitor", "ayarlar", "işlət", "başlat", "proseslər", "dayandır", "paket", "əks", "hesabla", "format"]
+
+# İki mətnin ortaq başlanğıcı (simvollarla)
+funksiya ortaq_baş(a, b)
+    dəyişən n = uzunluq(a)
+    əgər uzunluq(b) < n onda n = uzunluq(b)
+    dəyişən i = 0
+    nə qədər ki i < n və a.kəs(i, i + 1) == b.kəs(i, i + 1)
+        i += 1
+    bitdi
+    qaytar a.kəs(0, i)
+bitdi
+
+# Sətrin son sözünü tamamlayır: birinci söz əmrdir, qalanları fayl/qovluq adı.
+# Bir uyğunluq varsa yazılır, çoxdursa ortaq hissə yazılır və variantlar göstərilir.
+funksiya tab_tamamla(s)
+    dəyişən söz_başı = 0
+    dəyişən i = 0
+    nə qədər ki i < uzunluq(s)
+        əgər s.kəs(i, i + 1) == " " onda söz_başı = i + 1
+        i += 1
+    bitdi
+    dəyişən söz = s.kəs(söz_başı)
+    dəyişən namizəd = []
+    dəyişən qovluqlar = []
+    dəyişən ön = ""
+    əgər söz_başı == 0 onda
+        hər k içində KOMANDALAR
+            əgər k.başlayır(söz) onda
+                namizəd.əlavə_et(k)
+                qovluqlar.əlavə_et(yalan)
+            bitdi
+        bitdi
+    yoxsa
+        əgər deyil fs_var onda qaytar s
+        # sözün qovluq hissəsi ("/" qədər) və adın başlanğıcı
+        dəyişən kəsik = -1
+        dəyişən j = 0
+        nə qədər ki j < uzunluq(söz)
+            əgər söz.kəs(j, j + 1) == "/" onda kəsik = j
+            j += 1
+        bitdi
+        dəyişən q = cari_qovluq
+        əgər kəsik >= 0 onda
+            ön = söz.kəs(0, kəsik + 1)
+            dəyişən qy = ön
+            əgər kəsik > 0 onda qy = söz.kəs(0, kəsik)
+            q = sf_tap(qy, cari_qovluq)
+            əgər q <= 0 onda qaytar s
+        bitdi
+        dəyişən qn = sf_inode_oxu(q)
+        əgər qn[İ_NÖV] != 2 onda qaytar s
+        dəyişən baş = söz.kəs(kəsik + 1)
+        hər ad içində sf_qovluq_adları(qn)
+            əgər ad.başlayır(baş) onda
+                namizəd.əlavə_et(ad)
+                qovluqlar.əlavə_et(sf_inode_oxu(sf_qovluqda_tap(qn, ad))[İ_NÖV] == 2)
+            bitdi
+        bitdi
+        söz = baş
+    bitdi
+    əgər uzunluq(namizəd) == 0 onda qaytar s
+    dəyişən əlavə = ""
+    əgər uzunluq(namizəd) == 1 onda
+        əlavə = namizəd[0].kəs(uzunluq(söz))
+        əgər qovluqlar[0] onda əlavə += "/" yoxsa əlavə += " "
+    yoxsa
+        dəyişən o = namizəd[0]
+        hər n içində namizəd
+            o = ortaq_baş(o, n)
+        bitdi
+        əlavə = o.kəs(uzunluq(söz))
+        əgər əlavə == "" onda
+            # variantları göstər, sətri yenidən yaz
+            göstər("")
+            rənglə(RƏNG_BOZ)
+            dəyişən m = ""
+            hər n içində namizəd
+                m += n + "   "
+            bitdi
+            göstər(m)
+            rənglə(RƏNG_YAŞIL)
+            yaz("sea> ")
+            rənglə(RƏNG_AĞ)
+            yaz(s)
+            __os_boşalt()
+            qaytar s
+        bitdi
+    bitdi
+    yaz(əlavə)
+    __os_boşalt()
+    qaytar s + əlavə
 bitdi
 
 # ---------------- köməkçilər ----------------

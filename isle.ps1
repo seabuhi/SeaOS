@@ -58,6 +58,7 @@ $xususi = @{
     'c-tab'=@('1d','0f','8f','9d')
     'win'=@('e0','5b','e0','db')
     'c-up'=@('1d','e0','48','e0','c8','9d')
+    'f2'=@('3c','bc')
 }
 function Duzen-Deyis { $script:duzenAz = -not $script:duzenAz; return @('1d','39','b9','9d') }
 

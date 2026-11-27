@@ -716,8 +716,17 @@ funksiya fm_çək(i)
         dəyişən ty = yy + __böl(FM_SƏTİR - 4 - AA_HÜND, 2)
         dəyişən ar = R_MƏTN
         əgər qovluqdur onda ar = R_MAVİ
+        əgər idx == seçim və eq(i, 5) == 1 onda
+            # ad dəyişmə sahəsi
+            qr_yumru(x + 48, yy + 4, en - 64, FM_SƏTİR - 12, 6, 0x000000, 160)
+            qr_yumru_çərçivə(x + 48, yy + 4, en - 64, FM_SƏTİR - 12, 6, R_AKSENT, 255)
+            qr_mətn_aa(x + 56, ty, fm_yeni_ad, R_MƏTN, -1)
+            qr_doldur(x + 57 + qr_mətn_eni_aa(fm_yeni_ad), ty + 2, 2, AA_HÜND - 4, R_AKSENT)
+            ad = ""
+        bitdi
+        əgər idx == seçim və eq(i, 6) == idx + 1 onda ar = R_QIRMIZI
         qr_mətn_aa(x + 54, ty, qısalt(ad, __böl(en - 54 - 130, AA_EN)), ar, -1)
-        əgər deyil qovluqdur onda
+        əgər deyil qovluqdur və deyil (idx == seçim və eq(i, 5) == 1) onda
             dəyişən öm = "${ölçü} b"
             əgər ölçü >= 1024 onda öm = "${__böl(ölçü, 1024)} KB"
             qr_mətn_aa(x + en - 14 - qr_mətn_eni_aa(öm), ty, öm, R_MƏTN_SÖNÜK, -1)
@@ -725,7 +734,12 @@ funksiya fm_çək(i)
     bitdi
     # ipucu
     dəyişən hy = py(i) + ph(i) - AA_HÜND - 16
-    qr_mətn_aa(x + 4, hy, qısalt("Enter: aç · Backspace: geri", __böl(en - 8, AA_EN)), R_ŞƏRH, -1)
+    dəyişən ipucu = "Enter: aç · Del: sil · F2: ad · Ctrl+N: qovluq · Ctrl+T: fayl"
+    əgər eq(i, 5) == 1 onda ipucu = "Yeni adı yazın · Enter: saxla · Esc: imtina"
+    əgər eq(i, 6) > 0 onda ipucu = "Silmək üçün Delete-ə yenidən basın"
+    dəyişən ir = R_ŞƏRH
+    əgər eq(i, 6) > 0 onda ir = R_QIRMIZI
+    qr_mətn_aa(x + 4, hy, qısalt(ipucu, __böl(en - 8, AA_EN)), ir, -1)
 bitdi
 
 funksiya fm_aç(i)
@@ -771,8 +785,125 @@ funksiya fm_yuxarı(i)
     məzmun_yenilə(i)
 bitdi
 
+# Fayllar: əməliyyatlar. eq 5 — ad dəyişmə rejimi (1), eq 6 — silmə təsdiqi (sətir + 1)
+fm_yeni_ad = ""
+
+funksiya fm_seçilən_ad(i)
+    dəyişən adlar = fm_adlar(i)
+    dəyişən s = eq(i, 1)
+    əgər s < 0 və_ya s >= uzunluq(adlar) onda qaytar ""
+    qaytar adlar[s]
+bitdi
+
+funksiya fm_yol(i, ad)
+    dəyişən y = sf_yol_mətni(eq(i, 0))
+    əgər y == "/" onda qaytar "/" + ad
+    qaytar y + "/" + ad
+bitdi
+
+# Qovluqda olmayan ilk adı tapır: "Yeni qovluq", "Yeni qovluq 2", ...
+funksiya fm_boş_ad(i, əsas, son)
+    dəyişən vn = sf_inode_oxu(eq(i, 0))
+    əgər sf_qovluqda_tap(vn, əsas + son) == 0 onda qaytar əsas + son
+    dəyişən n = 2
+    nə qədər ki n < 1000
+        dəyişən ad = əsas + " ${n}" + son
+        əgər sf_qovluqda_tap(vn, ad) == 0 onda qaytar ad
+        n += 1
+    bitdi
+    qaytar əsas + son
+bitdi
+
+# Yeni yaradılan ada seçimi qoyur və ad dəyişmə rejiminə keçir
+funksiya fm_seç_və_adlandır(i, ad)
+    dəyişən adlar = fm_adlar(i)
+    dövr k = 0-dan uzunluq(adlar) - 1-ə qədər
+        əgər adlar[k] == ad onda eqoy(i, 1, k)
+    bitdi
+    fm_yeni_ad = ad
+    eqoy(i, 5, 1)
+    məzmun_yenilə(i)
+bitdi
+
+funksiya fm_yarat(i, qovluq)
+    dəyişən ad = ""
+    əgər qovluq onda ad = fm_boş_ad(i, "Yeni qovluq", "") yoxsa ad = fm_boş_ad(i, "yeni", ".txt")
+    dəyişən növ = 1
+    əgər qovluq onda növ = 2
+    əgər sf_yarat(fm_yol(i, ad), 1, növ) <= 0 onda
+        bildir("Fayllar", "Yaratmaq alınmadı")
+        qaytar boş
+    bitdi
+    fm_seç_və_adlandır(i, ad)
+bitdi
+
+funksiya fm_sil(i)
+    dəyişən ad = fm_seçilən_ad(i)
+    əgər ad == "" və_ya ad == ".." onda qaytar boş
+    # birinci basış soruşur, ikinci silir
+    əgər eq(i, 6) != eq(i, 1) + 1 onda
+        eqoy(i, 6, eq(i, 1) + 1)
+        məzmun_yenilə(i)
+        qaytar boş
+    bitdi
+    eqoy(i, 6, 0)
+    əgər sf_sil(fm_yol(i, ad), 1) onda
+        bildir("Silindi", ad)
+    yoxsa
+        bildir("Silinmədi", "Qovluq boş deyil")
+    bitdi
+    məzmun_yenilə(i)
+bitdi
+
+funksiya fm_ad_klaviş(i, c)
+    əgər c == 27 onda
+        eqoy(i, 5, 0)
+    yoxsa əgər c == 10 onda
+        dəyişən köhnə = fm_seçilən_ad(i)
+        dəyişən yeni = fm_yeni_ad.təmizlə()
+        eqoy(i, 5, 0)
+        əgər yeni != "" və yeni != köhnə və köhnə != "" və köhnə != ".." onda
+            dəyişən r = sf_ad_dəyiş(eq(i, 0), köhnə, yeni)
+            əgər r == -1 onda bildir("Ad dəyişmədi", "Bu ad artıq var: " + yeni)
+            əgər r == 1 onda fm_seç_və_adlandır(i, yeni)
+            eqoy(i, 5, 0)
+        bitdi
+    yoxsa əgər c == 8 onda
+        əgər uzunluq(fm_yeni_ad) > 0 onda fm_yeni_ad = fm_yeni_ad.kəs(0, uzunluq(fm_yeni_ad) - 1)
+    yoxsa əgər c >= 32 və c < 0x1000 və c != 47 onda
+        əgər uzunluq(mətn_baytları(fm_yeni_ad)) < 40 onda fm_yeni_ad += simvol(c)
+    bitdi
+    məzmun_yenilə(i)
+bitdi
+
 funksiya fm_klaviş(i, c)
     əgər deyil fs_var onda qaytar boş
+    əgər eq(i, 5) == 1 onda
+        fm_ad_klaviş(i, c)
+        qaytar boş
+    bitdi
+    əgər c != K_SİL onda eqoy(i, 6, 0)
+    əgər c == K_SİL onda
+        fm_sil(i)
+        qaytar boş
+    bitdi
+    əgər c == K_F2 onda
+        dəyişən ad = fm_seçilən_ad(i)
+        əgər ad != "" və ad != ".." onda
+            fm_yeni_ad = ad
+            eqoy(i, 5, 1)
+            məzmun_yenilə(i)
+        bitdi
+        qaytar boş
+    bitdi
+    əgər c == 14 onda
+        fm_yarat(i, doğru)
+        qaytar boş
+    bitdi
+    əgər c == 20 onda
+        fm_yarat(i, yalan)
+        qaytar boş
+    bitdi
     əgər c == K_YUXARI onda
         əgər eq(i, 1) > 0 onda eqoy(i, 1, eq(i, 1) - 1)
         məzmun_yenilə(i)
