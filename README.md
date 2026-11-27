@@ -101,6 +101,12 @@ HTTP/1.1 200 OK   892 bayt, 229 ms
 
 ![Ayarlar](ayarlar.png)
 
+![Haqqında](haqqinda.png)
+
+**Haqqında.** Sistemin kartı: versiya, prosessor, yaddaş və yığın, ekran, disk, şəbəkə ünvanı,
+işləmə vaxtı, çəkirdəyin ölçüsü. Panellərin (Başlat, Axtar, dok, bildirişlər) arxası
+bulanıqlaşır, şüşə kimi görünür.
+
 **Ayarlar.** Altı divar kağızı (Gecə, Okean, Gün batımı, Meşə, Bənövşəyi, Qrafit) və altı
 aksent rəngi. Seçim `/sistem/ayarlar.txt`-yə yazılır və növbəti açılışda geri gəlir.
 
