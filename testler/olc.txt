@@ -1,0 +1,16 @@
+<<esc>><<noenter>>
+<<gozle>>
+ölç
+<<gozle>>
+<<gozle>>
+<<sekil:olc1>>
+fayllar
+kalkulyator
+monitor
+ölç
+<<gozle>>
+<<gozle>>
+<<c-tab>><<noenter>>
+<<c-tab>><<noenter>>
+<<c-tab>><<noenter>>
+<<sekil:olc2>>

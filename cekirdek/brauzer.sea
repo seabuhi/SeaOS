@@ -1,0 +1,318 @@
+# ===============================================================
+#  Brauzer — SeaOS-un öz veb brauzeri (mətn rejimi)
+#
+#  Səhifəni öz TCP/HTTP yığınımızla yükləyir, HTML-dən görünən mətni,
+#  başlığı və keçidləri çıxarır. Keçidlər mətndə [n] kimi görünür:
+#  Tab ilə seçilir, Enter ilə açılır, Backspace geri qaytarır.
+#  Ctrl+L ünvan sətrinə keçir. HTTPS (TLS) hələ yoxdur.
+# ===============================================================
+
+br_ünvan = ""
+br_yazı = ""
+br_redaktə = doğru
+br_başlıq = ""
+br_xam = []                      # html_mətn-in sətirləri (sarınmamış)
+br_sətirlər = []                 # ekran eninə görə sarınmış sətirlər
+br_sarı_en = 0
+br_sür = 0
+br_seç = 0                       # seçilmiş keçid (1-dən), 0 — yoxdur
+br_keçidlər = []
+br_status = ""
+br_tarix = []
+BR_ÖLÇÜ = 17
+BR_SƏTİR = 27
+
+funksiya br_aç() => tək_aç(9, "Brauzer", 1100, 820)
+
+funksiya rəqəm_oxu(m)
+    dəyişən rəq = "0123456789"
+    dəyişən n = 0
+    dəyişən i = 0
+    nə qədər ki i < uzunluq(m)
+        dəyişən d = -1
+        dəyişən ch = m.kəs(i, i + 1)
+        dövr q = 0-dan 9-a qədər
+            əgər rəq.kəs(q, q + 1) == ch onda d = q
+        bitdi
+        əgər d < 0 onda qaytar -1
+        n = n * 10 + d
+        i += 1
+    bitdi
+    əgər uzunluq(m) == 0 onda qaytar -1
+    qaytar n
+bitdi
+
+# Sətirləri verilən piksel eninə sözlərlə sarıyır
+funksiya br_sar(en)
+    br_sətirlər = []
+    hər s içində br_xam
+        dəyişən cari = ""
+        hər söz içində s.böl(" ")
+            əgər söz != "" onda
+                dəyişən namizəd = söz
+                əgər cari != "" onda namizəd = cari + " " + söz
+                əgər cari != "" və qr_yazı_eni(namizəd, BR_ÖLÇÜ) > en onda
+                    br_sətirlər.əlavə_et(cari)
+                    cari = söz
+                yoxsa
+                    cari = namizəd
+                bitdi
+            bitdi
+        bitdi
+        əgər cari != "" onda br_sətirlər.əlavə_et(cari)
+        br_sətirlər.əlavə_et("")
+    bitdi
+    br_sarı_en = en
+bitdi
+
+funksiya br_mətn_en(i) => pen(i) - 80
+
+# Nisbi ünvanı tam ünvana çevirir ("host/yol" şəklində)
+funksiya br_həll(h)
+    əgər h.başlayır("http://") onda qaytar h.kəs(7)
+    əgər h.başlayır("https://") onda qaytar "https://" + h.kəs(8)
+    əgər h.başlayır("//") onda qaytar h.kəs(2)
+    dəyişən host = br_ünvan
+    dəyişən yol = "/"
+    dəyişən i = 0
+    nə qədər ki i < uzunluq(br_ünvan)
+        əgər br_ünvan.kəs(i, i + 1) == "/" onda
+            host = br_ünvan.kəs(0, i)
+            yol = br_ünvan.kəs(i)
+            dayan
+        bitdi
+        i += 1
+    bitdi
+    əgər h.başlayır("/") onda qaytar host + h
+    # qovluq: yolun son "/"-una qədər
+    dəyişən son = 0
+    dəyişən j = 0
+    nə qədər ki j < uzunluq(yol)
+        əgər yol.kəs(j, j + 1) == "/" onda son = j
+        j += 1
+    bitdi
+    qaytar host + yol.kəs(0, son + 1) + h
+bitdi
+
+funksiya br_yüklə(i, ünvan, tarixə)
+    əgər ünvan.başlayır("https://") onda
+        br_status = "HTTPS hələ dəstəklənmir (TLS yoxdur): " + ünvan
+        məzmun_yenilə(i)
+        qaytar boş
+    bitdi
+    əgər şb_ip == 0 onda
+        br_status = "Şəbəkə ünvanı yoxdur"
+        məzmun_yenilə(i)
+        qaytar boş
+    bitdi
+    əgər tarixə və br_ünvan != "" onda br_tarix.əlavə_et(br_ünvan)
+    br_ünvan = ünvan
+    əgər br_ünvan.başlayır("http://") onda br_ünvan = br_ünvan.kəs(7)
+    br_redaktə = yalan
+    br_status = "Yüklənir: " + br_ünvan + " ..."
+    məzmun_yenilə(i)
+    dəyişən t0 = __saat_mikros()
+    əgər veb_yüklə(br_ünvan) onda
+        br_ünvan = veb_son_ünvan
+        br_xam = html_mətn(veb_başlıq_son)
+        br_başlıq = html_başlıq
+        br_keçidlər = veb_keçidlər
+        br_status = veb_status + "  ·  ${veb_uzun} bayt  ·  ${__böl(__saat_mikros() - t0, 1000)} ms  ·  ${uzunluq(br_keçidlər)} keçid"
+    yoxsa
+        br_xam = []
+        br_başlıq = ""
+        br_keçidlər = []
+        br_status = veb_status
+    bitdi
+    əgər br_başlıq != "" onda p_başlıq[i] = qısalt(br_başlıq, 40) + " — Brauzer" yoxsa p_başlıq[i] = "Brauzer"
+    br_sür = 0
+    br_seç = 0
+    br_sar(br_mətn_en(i))
+    ekran_yenilə()
+bitdi
+
+funksiya br_görünən_sətir(i) => __böl(ph(i) - BAŞLIQ_HÜND - 70 - 60 - 40, BR_SƏTİR)
+
+# Seçilmiş keçidin olduğu sətrə sürüşdürür
+funksiya br_seçimə_get(i)
+    dəyişən m = "[${br_seç}]"
+    dövr k = 0-dan uzunluq(br_sətirlər) - 1-ə qədər
+        dəyişən s = br_sətirlər[k]
+        dəyişən p = s.böl(m)
+        əgər uzunluq(p) > 1 onda
+            dəyişən g = br_görünən_sətir(i)
+            əgər k < br_sür və_ya k >= br_sür + g onda
+                br_sür = k - __böl(g, 3)
+                əgər br_sür < 0 onda br_sür = 0
+            bitdi
+            qaytar boş
+        bitdi
+    bitdi
+bitdi
+
+# Sətri çəkir: [n] nişanları aksent rəngində, seçilən keçid fonlu
+funksiya br_sətir_çək(x, y, s)
+    dəyişən hissələr = s.böl("[")
+    dəyişən cx = x
+    dəyişən ilk = doğru
+    hər h içində hissələr
+        əgər ilk onda
+            qr_yazı(cx, y, h, BR_ÖLÇÜ, R_MƏTN)
+            cx += qr_yazı_eni(h, BR_ÖLÇÜ)
+            ilk = yalan
+        yoxsa
+            dəyişən q = h.böl("]")
+            dəyişən n = -1
+            əgər uzunluq(q) > 1 onda n = rəqəm_oxu(q[0])
+            əgər n > 0 onda
+                dəyişən nişan = "[" + q[0] + "]"
+                dəyişən nw = qr_yazı_eni(nişan, BR_ÖLÇÜ)
+                əgər n == br_seç onda qr_yumru(cx - 3, y - 2, nw + 6, BR_ÖLÇÜ + 8, 5, R_AKSENT, 255)
+                dəyişən r = R_AKSENT
+                əgər n == br_seç onda r = 0xFFFFFF
+                qr_yazı(cx, y, nişan, BR_ÖLÇÜ, r)
+                cx += nw
+                dəyişən qalan = h.kəs(uzunluq(q[0]) + 1)
+                qr_yazı(cx, y, qalan, BR_ÖLÇÜ, R_MƏTN)
+                cx += qr_yazı_eni(qalan, BR_ÖLÇÜ)
+            yoxsa
+                qr_yazı(cx, y, "[" + h, BR_ÖLÇÜ, R_MƏTN)
+                cx += qr_yazı_eni("[" + h, BR_ÖLÇÜ)
+            bitdi
+        bitdi
+    bitdi
+bitdi
+
+funksiya br_çək(i)
+    içəri_təmizlə(i)
+    əgər br_sarı_en != br_mətn_en(i) və uzunluq(br_xam) > 0 onda br_sar(br_mətn_en(i))
+    dəyişən x = px(i) + 16
+    dəyişən en = pen(i) - 32
+    dəyişən y = py(i) + BAŞLIQ_HÜND + 12
+    # ünvan sətri
+    qr_yumru(x, y, en, 44, 12, 0x000000, 80)
+    əgər br_redaktə onda qr_yumru_çərçivə(x, y, en, 44, 12, R_AKSENT, 255)
+    dəyişən ty = y + __böl(44 - AA_HÜND, 2)
+    əgər br_redaktə onda
+        əgər br_yazı == "" onda
+            qr_mətn_aa(x + 16, ty, "Ünvan yazın, məsələn: example.com və ya info.cern.ch", 0x5B6678, -1)
+        bitdi
+        qr_mətn_aa(x + 16, ty, br_yazı, R_MƏTN, -1)
+        qr_doldur(x + 17 + qr_mətn_eni_aa(br_yazı), ty + 2, 2, AA_HÜND - 4, R_AKSENT)
+    yoxsa
+        qr_mətn_aa(x + 16, ty, "http://" + br_ünvan, R_MƏTN_SÖNÜK, -1)
+    bitdi
+    # məzmun
+    dəyişən cy = y + 64
+    əgər br_başlıq != "" onda
+        qr_yazı(x + 24, cy, qısalt(br_başlıq, 60), 30, R_MƏTN)
+        cy += 52
+    bitdi
+    dəyişən g = br_görünən_sətir(i)
+    əgər br_başlıq == "" onda g += 2
+    əgər uzunluq(br_xam) == 0 və br_ünvan == "" onda
+        qr_yazı(x + 24, cy + 20, "SeaOS Brauzeri", 30, R_MƏTN)
+        qr_mətn_aa(x + 24, cy + 70, "Səhifəni öz TCP/IP yığınımız yükləyir: DNS, TCP, HTTP — hamısı Sea-da.", R_MƏTN_SÖNÜK, -1)
+        qr_mətn_aa(x + 24, cy + 70 + AA_HÜND + 6, "Ünvanı yazıb Enter basın. Tab — keçid seç, Enter — aç, Backspace — geri.", R_MƏTN_SÖNÜK, -1)
+    bitdi
+    dövr k = 0-dan g - 1-ə qədər
+        dəyişən n = br_sür + k
+        əgər n < uzunluq(br_sətirlər) onda br_sətir_çək(x + 24, cy + k * BR_SƏTİR, br_sətirlər[n])
+    bitdi
+    # sürüşmə zolağı
+    dəyişən cəm = uzunluq(br_sətirlər)
+    əgər cəm > g onda
+        dəyişən zh = g * BR_SƏTİR
+        dəyişən th = __böl(zh * g, cəm)
+        əgər th < 30 onda th = 30
+        dəyişən tyy = cy + __böl((zh - th) * br_sür, cəm - g)
+        qr_yumru(x + en - 8, cy, 5, zh, 2, 0xFFFFFF, 14)
+        qr_yumru(x + en - 8, tyy, 5, th, 2, 0xFFFFFF, 70)
+    bitdi
+    # status
+    dəyişən sy = py(i) + ph(i) - 44
+    qr_doldur_alfa(px(i) + 1, sy - 6, pen(i) - 2, 1, 0xFFFFFF, 20)
+    dəyişən st = br_status
+    əgər br_seç > 0 və br_seç <= uzunluq(br_keçidlər) onda st = "Keçid [${br_seç}]: " + br_keçidlər[br_seç - 1]
+    qr_mətn_aa(x + 8, sy + 4, qısalt(st, __böl(en - 380, AA_EN)), R_MƏTN_SÖNÜK, -1)
+    dəyişən ip = "Ctrl+L ünvan · Tab keçid · Enter aç · Backspace geri"
+    qr_mətn_aa(x + en - 8 - qr_mətn_eni_aa(ip), sy + 4, ip, 0x5B6678, -1)
+bitdi
+
+funksiya br_klaviş(i, c)
+    əgər c == 23 onda
+        pəncərə_bağla(i)
+        ekran_yenilə()
+        qaytar boş
+    bitdi
+    əgər c == 12 onda
+        br_redaktə = doğru
+        br_yazı = br_ünvan
+        məzmun_yenilə(i)
+        qaytar boş
+    bitdi
+    əgər br_redaktə onda
+        əgər c == 10 onda
+            əgər br_yazı.təmizlə() != "" onda br_yüklə(i, br_yazı.təmizlə(), doğru)
+            qaytar boş
+        yoxsa əgər c == 27 onda
+            əgər br_ünvan != "" onda br_redaktə = yalan
+        yoxsa əgər c == 8 onda
+            əgər uzunluq(br_yazı) > 0 onda br_yazı = br_yazı.kəs(0, uzunluq(br_yazı) - 1)
+        yoxsa əgər c >= 32 və c < 0x1000 onda
+            əgər uzunluq(br_yazı) < 200 onda br_yazı += simvol(c)
+        bitdi
+        məzmun_yenilə(i)
+        qaytar boş
+    bitdi
+    dəyişən g = br_görünən_sətir(i)
+    dəyişən maks = uzunluq(br_sətirlər) - g
+    əgər maks < 0 onda maks = 0
+    əgər c == K_AŞAĞI onda
+        br_sür += 3
+    yoxsa əgər c == K_YUXARI onda
+        br_sür -= 3
+    yoxsa əgər c == K_SƏH_AŞ və_ya c == 32 onda
+        br_sür += g - 2
+    yoxsa əgər c == K_SƏH_YUX onda
+        br_sür -= g - 2
+    yoxsa əgər c == K_EV onda
+        br_sür = 0
+    yoxsa əgər c == K_SON onda
+        br_sür = maks
+    yoxsa əgər c == 9 onda
+        əgər uzunluq(br_keçidlər) > 0 onda
+            br_seç += 1
+            əgər br_seç > uzunluq(br_keçidlər) onda br_seç = 1
+            br_seçimə_get(i)
+        bitdi
+    yoxsa əgər c == 10 onda
+        əgər br_seç > 0 və br_seç <= uzunluq(br_keçidlər) onda
+            br_yüklə(i, br_həll(br_keçidlər[br_seç - 1]), doğru)
+            qaytar boş
+        bitdi
+    yoxsa əgər c == 8 onda
+        əgər uzunluq(br_tarix) > 0 onda
+            dəyişən əvvəlki = br_tarix[uzunluq(br_tarix) - 1]
+            br_tarix.çıxar()
+            br_yüklə(i, əvvəlki, yalan)
+            qaytar boş
+        bitdi
+    yoxsa əgər c == K_F5 onda
+        əgər br_ünvan != "" onda br_yüklə(i, br_ünvan, yalan)
+        qaytar boş
+    yoxsa
+        qaytar boş
+    bitdi
+    əgər br_sür > maks onda br_sür = maks
+    əgər br_sür < 0 onda br_sür = 0
+    məzmun_yenilə(i)
+bitdi
+
+funksiya br_klik(i, x, y)
+    əgər sahədədir(x, y, px(i) + 16, py(i) + BAŞLIQ_HÜND + 12, pen(i) - 32, 44) onda
+        br_redaktə = doğru
+        br_yazı = br_ünvan
+        məzmun_yenilə(i)
+    bitdi
+bitdi

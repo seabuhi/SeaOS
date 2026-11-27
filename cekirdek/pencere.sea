@@ -83,6 +83,7 @@ K_SƏH_YUX = 0x1008               # PgUp
 K_SƏH_AŞ = 0x1009                # PgDn
 K_PƏN_KEÇ = 0x100A               # Ctrl+Tab — növbəti pəncərə
 K_F2 = 0x100C                    # F2 — ad dəyiş
+K_F5 = 0x100D                    # F5 — yenilə
 
 düzən_az = yalan                 # klaviatura düzəni: yalan — EN, doğru — AZ
 pən_say = 0
@@ -368,10 +369,10 @@ bitdi
 #  Proqramlar: masaüstü nişanları və dokda sancılmış düymələr
 #  Nişanlar (loqolar) kodla çəkilir: qradientli yumru kvadrat + simvol.
 # ===============================================================
-APP_ADLAR = ["Terminal", "Fayllar", "Qeyd", "Saat", "Toplar", "Rəssam", "Haqqında", "Kalkulyator", "Monitor", "Ayarlar", "İlan"]
-APP_SAY = 11
-DOK_APPLAR = [0, 1, 2, 7, 8, 9]  # dokda sancılmış proqramlar
-DOK_APP_SAY = 6
+APP_ADLAR = ["Terminal", "Fayllar", "Qeyd", "Saat", "Toplar", "Rəssam", "Haqqında", "Kalkulyator", "Monitor", "Ayarlar", "İlan", "Brauzer"]
+APP_SAY = 12
+DOK_APPLAR = [0, 1, 2, 11, 7, 8, 9]  # dokda sancılmış proqramlar
+DOK_APP_SAY = 7
 DOK_İKON = 36
 DOK_İKON_ARA = 46
 MASA_X = 26
@@ -474,6 +475,17 @@ funksiya ikon_çək(id, x, y, s)
             dəyişən bh = u * (3 + __qalıq(b * 5 + 3, 8))
             qr_yumru(x + u * 3 + b * (sütun_en + u), y + s - u * 3 - bh, sütun_en, bh, __böl(u, 2), 0xECFDF5, 240)
         bitdi
+    yoxsa əgər id == 11 onda
+        # qlobus: dairə, ekvator və meridianlar
+        qr_yumru_qrad(x, y, s, s, k, 0x38BDF8, 0x1D4ED8)
+        dəyişən gx = x + __böl(s, 2)
+        dəyişən gy = y + __böl(s, 2)
+        dəyişən gr = u * 5
+        qr_yumru_çərçivə(gx - gr, gy - gr, gr * 2, gr * 2, gr, 0xF0F9FF, 255)
+        qr_yumru_çərçivə(gx - gr + 1, gy - gr + 1, gr * 2 - 2, gr * 2 - 2, gr - 1, 0xF0F9FF, 255)
+        qr_yumru_çərçivə(gx - __böl(gr, 2), gy - gr, gr, gr * 2, __böl(gr, 2), 0xF0F9FF, 230)
+        qr_doldur(gx - gr, gy, gr * 2, 2, 0xF0F9FF)
+        qr_doldur(gx - 1, gy - gr, 2, gr * 2, 0xF0F9FF)
     yoxsa əgər id == 10 onda
         qr_yumru_qrad(x, y, s, s, k, 0x4ADE80, 0x15803D)
         dəyişən yarım = __böl(u * 3, 2)
@@ -550,6 +562,8 @@ funksiya app_aç(id)
         mon_aç()
     yoxsa əgər id == 9 onda
         ay_aç()
+    yoxsa əgər id == 11 onda
+        br_aç()
     yoxsa əgər id == 4 və_ya id == 5 və_ya id == 10 onda
         dəyişən yol = "/nümunələr/toplar.sea"
         əgər id == 5 onda yol = "/nümunələr/rəssam.sea"

@@ -121,7 +121,7 @@ if (Test-Path $vdi) {
 # --- VM yarat ---
 & $vb createvm --name $ad --ostype Other_64 --register | Out-Null
 & $vb modifyvm $ad --memory 1024 --vram 128 --firmware bios --graphicscontroller vboxvga `
-    --audio-driver none --nic1 none --boot1 disk --boot2 none --boot3 none --boot4 none | Out-Null
+    --audio-driver none --nic1 nat --nictype1 82540EM --boot1 disk --boot2 none --boot3 none --boot4 none | Out-Null
 # Ekranin fiziki olcusu (Windows-un 125%/150% boyutmesinden asili olmayaraq).
 # SeaOS hemin olcude cekir, VirtualBox tam ekranda 1:1 gosterir: piksel dartilmir.
 $en = 1920; $hund = 1080

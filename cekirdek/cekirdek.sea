@@ -27,6 +27,9 @@ yüklə "axtar"
 yüklə "interfeys"
 yüklə "kontekst"
 yüklə "teqvim"
+yüklə "sebeke"
+yüklə "veb"
+yüklə "brauzer"
 
 # ---------------- boot məlumatı (yükləyici 0x500-ə yazır) ----------------
 BM = 0x500
@@ -379,6 +382,7 @@ funksiya skan_simvol(s)
     bitdi
     əgər s >= 0x80 onda qaytar 0
     əgər s == 0x3C onda qaytar K_F2
+    əgər s == 0x3F onda qaytar K_F5
     əgər ctrl onda
         əgər s == 0x39 onda
             düzən_dəyiş()
@@ -473,6 +477,7 @@ funksiya simvol_gözlə()
             yoxsa
                 # boş vaxt: hazır proses varsa ona kvant ver, yoxsa kəsməyə qədər yat
                 əgər deyil planlayıcı_addım() onda
+                    şb_sorğu()
                     əgər ekran_köhnə və qr_var onda
                         ekran_köhnə = yalan
                         ekran_yenilə()
@@ -578,7 +583,7 @@ funksiya sətir_oxu()
 bitdi
 
 # ---------------- Tab ilə tamamlama ----------------
-KOMANDALAR = ["təqvim", "kömək", "haqqında", "saat", "yaddaş", "disk", "rəng", "yenidən", "söndür", "kilid", "təmizlə", "menyu", "pəncərə", "bildir", "siyahı", "keç", "qovluq", "qovluq_yarat", "fayl_yarat", "sil", "yaz", "oxu", "qeyd", "fayllar", "kalkulyator", "monitor", "ayarlar", "işlət", "başlat", "proseslər", "dayandır", "paket", "əks", "hesabla", "format"]
+KOMANDALAR = ["brauzer", "veb", "şəbəkə", "ping", "dns", "dhcp", "pci", "təqvim", "kömək", "haqqında", "saat", "yaddaş", "disk", "rəng", "yenidən", "söndür", "kilid", "təmizlə", "menyu", "pəncərə", "bildir", "siyahı", "keç", "qovluq", "qovluq_yarat", "fayl_yarat", "sil", "yaz", "oxu", "qeyd", "fayllar", "kalkulyator", "monitor", "ayarlar", "işlət", "başlat", "proseslər", "dayandır", "paket", "əks", "hesabla", "format"]
 
 # İki mətnin ortaq başlanğıcı (simvollarla)
 funksiya ortaq_baş(a, b)
@@ -1362,6 +1367,41 @@ funksiya əmri_işlət(sətir)
         yenidən_başlat()
     yoxsa əgər əmr == "söndür" və_ya əmr == "sondur" onda
         sistemi_söndür()
+    yoxsa əgər əmr == "pci" onda
+        əmr_pci()
+    yoxsa əgər əmr == "şəbəkə" və_ya əmr == "sebeke" və_ya əmr == "ip" onda
+        əmr_şəbəkə()
+    yoxsa əgər əmr == "dhcp" onda
+        əmr_dhcp()
+    yoxsa əgər əmr == "dns" onda
+        əmr_dns(hissə)
+    yoxsa əgər əmr == "ping" onda
+        əmr_ping(hissə)
+    yoxsa əgər əmr == "veb" və_ya əmr == "web" onda
+        əmr_veb(hissə)
+    yoxsa əgər əmr == "brauzer" onda
+        əgər qr_var onda
+            dəyişən bp = br_aç()
+            əgər bp >= 0 və uzunluq(hissə) > 1 onda br_yüklə(bp, hissə[1], doğru)
+        bitdi
+    yoxsa əgər əmr == "ölç" və_ya əmr == "olc" onda
+        # ekranın yenilənmə sürəti
+        əgər qr_var onda
+            dəyişən t0 = __saat_mikros()
+            dövr k = 1-dən 10-a qədər
+                ekran_yenilə()
+            bitdi
+            dəyişən t1 = __saat_mikros()
+            masaüstü_çək()
+            dəyişən t2 = __saat_mikros()
+            qr_arxaya()
+            qr_önə(0, qr_hünd)
+            dəyişən t3 = __saat_mikros()
+            pəncərələri_çək()
+            dəyişən t4 = __saat_mikros()
+            ekran_yenilə()
+            göstər("Tam yeniləmə: ${__böl(t1 - t0, 10000)} ms   divar: ${__böl(t2 - t1, 1000)} ms   köçürmə: ${__böl(t3 - t2, 1000)} ms   pəncərələr: ${__böl(t4 - t3, 1000)} ms")
+        bitdi
     yoxsa əgər əmr == "təqvim" və_ya əmr == "teqvim" onda
         əgər qr_var onda təqvim_aç()
     yoxsa əgər əmr == "kontekst" onda
@@ -1415,6 +1455,11 @@ bitdi
     göstər("  Disk: SeaFS, ${sf_boş_bloklar()} / ${sb_bloklar} blok boşdur.")
 yoxsa
     göstər("  Disk tapılmadı: fayllar yalnız yaddaşda olmayacaq, saxlamaq mümkün deyil.")
+bitdi
+əgər şəbəkə_qur() onda
+    göstər("  Şəbəkə: ${ip_mətn(şb_ip)}, şlüz ${ip_mətn(şb_şlüz)} (DHCP, Intel E1000)")
+yoxsa əgər e1k_var onda
+    göstər("  Şəbəkə: kart var, amma DHCP cavab vermədi")
 bitdi
 göstər("  'kömək' yazıb Enter basın.")
 göstər("")

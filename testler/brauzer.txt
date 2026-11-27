@@ -1,0 +1,22 @@
+<<esc>><<noenter>>
+<<gozle>>
+brauzer info.cern.ch
+<<gozle>>
+<<gozle>>
+<<gozle>>
+<<gozle>>
+<<sekil:br1>>
+<<tab>><<noenter>>
+<<gozle>>
+<<sekil:br2>>
+<<enter>><<noenter>>
+<<gozle>>
+<<gozle>>
+<<gozle>>
+<<gozle>>
+<<sekil:br3>>
+<<bs>><<noenter>>
+<<gozle>>
+<<gozle>>
+<<gozle>>
+<<sekil:br4>>

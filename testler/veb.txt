@@ -1,0 +1,21 @@
+<<esc>><<noenter>>
+<<gozle>>
+ping 10.0.2.2
+<<gozle>>
+<<gozle>>
+<<gozle>>
+veb example.com
+<<gozle>>
+<<gozle>>
+<<gozle>>
+<<gozle>>
+<<gozle>>
+<<sekil:vb1>>
+veb neverssl.com
+<<gozle>>
+<<gozle>>
+<<gozle>>
+<<gozle>>
+<<gozle>>
+<<gozle>>
+<<sekil:vb2>>

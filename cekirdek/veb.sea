@@ -1,0 +1,422 @@
+# ===============================================================
+#  TCP (bir qoşulma, müştəri tərəfi) və HTTP
+#
+#  Qoşulma: SYN → SYN+ACK → ACK. Gələn məlumat ardıcıl gəlirsə
+#  VEB_BUF-a yazılır və dərhal təsdiqlənir. FIN gələndə bağlanır.
+#  HTML-dən görünən mətn çıxarılır (teqlər, skript və üslub atılır).
+# ===============================================================
+VEB_BUF = 0x3B060000
+VEB_MAKS = 0x80000
+TCP_YOX = 0
+TCP_SYN = 1
+TCP_AÇIQ = 2
+TCP_BAĞLI = 3
+TCP_XƏTA = 4
+tcp_hal = 0
+tcp_uzaq_ip = 0
+tcp_uzaq_port = 0
+tcp_yerli_port = 0
+tcp_seq = 0                      # növbəti göndərəcəyimiz ardıcıllıq nömrəsi
+tcp_ack = 0                      # qarşı tərəfdən gözlədiyimiz nömrə
+tcp_təsdiq = 0                   # qarşı tərəfin son təsdiqi
+tcp_mac = 0
+veb_uzun = 0
+
+# Psevdo-başlıqla TCP yoxlama cəmi
+funksiya tcp_cəmi(a, n)
+    dəyişən c = (şb_ip >> 16) + (şb_ip & 0xFFFF) + (tcp_uzaq_ip >> 16) + (tcp_uzaq_ip & 0xFFFF) + 6 + n
+    dəyişən k = 0
+    nə qədər ki k + 1 < n
+        c += be16(a + k)
+        k += 2
+    bitdi
+    əgər k < n onda c += __oxu8(a + k) << 8
+    nə qədər ki (c >> 16) != 0
+        c = (c & 0xFFFF) + (c >> 16)
+    bitdi
+    qaytar (0 - c - 1) & 0xFFFF
+bitdi
+
+# Seqment göndərir: məlumat (varsa) PAKET + 54-ə əvvəlcədən yazılıb
+funksiya tcp_seqment(bayraq, məlumat_uzun)
+    dəyişən t = PAKET + 34
+    ybe16(t, tcp_yerli_port)
+    ybe16(t + 2, tcp_uzaq_port)
+    ybe32(t + 4, tcp_seq)
+    ybe32(t + 8, tcp_ack)
+    __yaz8(t + 12, 5 << 4)
+    __yaz8(t + 13, bayraq)
+    ybe16(t + 14, 16384)
+    ybe16(t + 16, 0)
+    ybe16(t + 18, 0)
+    ybe16(t + 16, tcp_cəmi(t, 20 + məlumat_uzun))
+    ip_göndər(tcp_mac, tcp_uzaq_ip, 6, 20 + məlumat_uzun)
+bitdi
+
+funksiya tcp_emal(mənbə_ip, t, uzun)
+    əgər tcp_hal == TCP_YOX və_ya mənbə_ip != tcp_uzaq_ip onda qaytar boş
+    əgər be16(t) != tcp_uzaq_port və_ya be16(t + 2) != tcp_yerli_port onda qaytar boş
+    dəyişən seq = be32(t + 4)
+    dəyişən ack = be32(t + 8)
+    dəyişən ofs = (__oxu8(t + 12) >> 4) * 4
+    dəyişən bayraq = __oxu8(t + 13)
+    dəyişən m_uzun = uzun - ofs
+    əgər (bayraq & 0x04) != 0 onda
+        tcp_hal = TCP_XƏTA
+        qaytar boş
+    bitdi
+    əgər tcp_hal == TCP_SYN onda
+        əgər (bayraq & 0x12) == 0x12 onda
+            tcp_ack = (seq + 1) & 0xFFFFFFFF
+            tcp_seq = ack
+            tcp_təsdiq = ack
+            tcp_hal = TCP_AÇIQ
+            tcp_seqment(0x10, 0)
+        bitdi
+        qaytar boş
+    bitdi
+    əgər (bayraq & 0x10) != 0 onda tcp_təsdiq = ack
+    əgər m_uzun > 0 onda
+        əgər seq == tcp_ack və veb_uzun + m_uzun < VEB_MAKS onda
+            köçür(VEB_BUF + veb_uzun, t + ofs, m_uzun)
+            veb_uzun += m_uzun
+            tcp_ack = (tcp_ack + m_uzun) & 0xFFFFFFFF
+        bitdi
+        tcp_seqment(0x10, 0)
+    bitdi
+    əgər (bayraq & 0x01) != 0 və ((seq + m_uzun) & 0xFFFFFFFF) == tcp_ack onda
+        tcp_ack = (tcp_ack + 1) & 0xFFFFFFFF
+        tcp_seqment(0x11, 0)
+        tcp_seq = (tcp_seq + 1) & 0xFFFFFFFF
+        tcp_hal = TCP_BAĞLI
+    bitdi
+bitdi
+
+funksiya tcp_qoşul(ip, port)
+    tcp_mac = mac_həll(ip)
+    əgər tcp_mac == 0 onda qaytar yalan
+    tcp_uzaq_ip = ip
+    tcp_uzaq_port = port
+    tcp_yerli_port = 49152 + __qalıq(tiklər(), 16000)
+    tcp_seq = (__saat_mikros() * 40503) & 0x7FFFFFFF
+    tcp_ack = 0
+    veb_uzun = 0
+    tcp_hal = TCP_SYN
+    dövr dəfə = 1-dən 3-ə qədər
+        tcp_seqment(0x02, 0)
+        dəyişən son = tiklər() + 200
+        nə qədər ki tiklər() < son və tcp_hal == TCP_SYN
+            şb_sorğu()
+            __dayan()
+        bitdi
+        əgər tcp_hal == TCP_AÇIQ onda qaytar doğru
+        əgər tcp_hal == TCP_XƏTA onda qaytar yalan
+    bitdi
+    tcp_hal = TCP_YOX
+    qaytar yalan
+bitdi
+
+# Mətn göndərir (bir seqmentə sığır: < 1400 bayt)
+funksiya tcp_yaz(m)
+    dəyişən b = mətn_baytları(m)
+    dəyişən n = uzunluq(b)
+    dövr k = 0-dan n - 1-ə qədər
+        __yaz8(PAKET + 54 + k, b[k])
+    bitdi
+    tcp_seqment(0x18, n)
+    tcp_seq = (tcp_seq + n) & 0xFFFFFFFF
+bitdi
+
+# Qarşı tərəf bağlayana və ya vaxt bitənə qədər oxuyur
+funksiya tcp_hamısını_oxu(tik)
+    dəyişən son = tiklər() + tik
+    nə qədər ki tiklər() < son və tcp_hal == TCP_AÇIQ
+        şb_sorğu()
+        __dayan()
+    bitdi
+    əgər tcp_hal == TCP_AÇIQ onda
+        tcp_seqment(0x11, 0)
+        tcp_hal = TCP_BAĞLI
+    bitdi
+bitdi
+
+# Buferdəki baytları mətnə çevirir (UTF-8 kimi), [baş, son)
+funksiya bufer_mətn(baş, son)
+    dəyişən r = ""
+    dəyişən k = baş
+    nə qədər ki k < son
+        dəyişən c = __oxu8(VEB_BUF + k)
+        əgər c < 0x80 onda
+            r += simvol(c)
+            k += 1
+        yoxsa əgər c >= 0xE0 və k + 2 < son onda
+            r += simvol(((c & 0x0F) << 12) | ((__oxu8(VEB_BUF + k + 1) & 0x3F) << 6) | (__oxu8(VEB_BUF + k + 2) & 0x3F))
+            k += 3
+        yoxsa əgər c >= 0xC0 və k + 1 < son onda
+            r += simvol(((c & 0x1F) << 6) | (__oxu8(VEB_BUF + k + 1) & 0x3F))
+            k += 2
+        yoxsa
+            k += 1
+        bitdi
+    bitdi
+    qaytar r
+bitdi
+
+# HTTP başlığının sonu (boş sətir) — tapılmasa -1
+funksiya http_başlıq_sonu()
+    dəyişən k = 0
+    nə qədər ki k + 3 < veb_uzun
+        əgər __oxu8(VEB_BUF + k) == 13 və __oxu8(VEB_BUF + k + 1) == 10 və __oxu8(VEB_BUF + k + 2) == 13 və __oxu8(VEB_BUF + k + 3) == 10 onda qaytar k + 4
+        k += 1
+    bitdi
+    qaytar -1
+bitdi
+
+funksiya hərfdir(c) => ((c | 32) >= 97 və (c | 32) <= 122) və_ya (c >= 49 və c <= 54)
+
+html_başlıq = ""
+veb_keçidlər = []
+
+# Teqin içində href="..." dəyərini tapır ([baş, son) — teqin hüdudları)
+funksiya href_tap(baş, son)
+    dəyişən k = baş
+    nə qədər ki k + 5 < son
+        əgər (__oxu8(VEB_BUF + k) | 32) == 104 və (__oxu8(VEB_BUF + k + 1) | 32) == 114 və (__oxu8(VEB_BUF + k + 2) | 32) == 101 və (__oxu8(VEB_BUF + k + 3) | 32) == 102 və __oxu8(VEB_BUF + k + 4) == 61 onda
+            dəyişən q = __oxu8(VEB_BUF + k + 5)
+            dəyişən s = k + 6
+            əgər q != 34 və q != 39 onda
+                s = k + 5
+                q = 32
+            bitdi
+            dəyişən e = s
+            nə qədər ki e < son və __oxu8(VEB_BUF + e) != q və __oxu8(VEB_BUF + e) != 62
+                e += 1
+            bitdi
+            qaytar bufer_mətn(s, e)
+        bitdi
+        k += 1
+    bitdi
+    qaytar ""
+bitdi
+
+# HTML-dən görünən mətni çıxarır: teqlər atılır, <script>/<style>/<head> içi
+# buraxılır (<title> saxlanır), boşluqlar sıxılır, blok teqləri yeni sətir verir.
+funksiya html_mətn(baş)
+    dəyişən sətirlər = []
+    dəyişən cari = ""
+    dəyişən k = baş
+    dəyişən boşluq = yalan
+    dəyişən gizli = yalan
+    dəyişən başlıqda = yalan
+    dəyişən keçid_no = -1
+    html_başlıq = ""
+    veb_keçidlər = []
+    nə qədər ki k < veb_uzun
+        dəyişən c = __oxu8(VEB_BUF + k)
+        əgər c == 60 onda
+            dəyişən teq_baş = k
+            dəyişən j = k + 1
+            dəyişən bağlayan = yalan
+            əgər __oxu8(VEB_BUF + j) == 47 onda
+                bağlayan = doğru
+                j += 1
+            bitdi
+            dəyişən ad = ""
+            nə qədər ki j < veb_uzun və hərfdir(__oxu8(VEB_BUF + j))
+                ad += simvol(__oxu8(VEB_BUF + j) | 32)
+                j += 1
+            bitdi
+            nə qədər ki j < veb_uzun və __oxu8(VEB_BUF + j) != 62
+                j += 1
+            bitdi
+            k = j + 1
+            əgər ad == "script" və_ya ad == "style" onda gizli = deyil bağlayan
+            əgər ad == "title" onda
+                başlıqda = deyil bağlayan
+                əgər başlıqda onda
+                    əgər cari.təmizlə() != "" onda sətirlər.əlavə_et(cari.təmizlə())
+                    cari = ""
+                yoxsa
+                    html_başlıq = cari.təmizlə()
+                    cari = ""
+                bitdi
+                ad = ""
+            bitdi
+            əgər ad == "a" və deyil bağlayan onda
+                dəyişən h = href_tap(teq_baş, j)
+                əgər h != "" və deyil h.başlayır("#") və deyil h.başlayır("javascript") onda
+                    veb_keçidlər.əlavə_et(h)
+                    keçid_no = uzunluq(veb_keçidlər)
+                bitdi
+            bitdi
+            əgər ad == "a" və bağlayan və keçid_no > 0 onda
+                cari += " [${keçid_no}]"
+                keçid_no = -1
+            bitdi
+            əgər ad == "p" və_ya ad == "div" və_ya ad == "br" və_ya ad == "li" və_ya ad == "h1" və_ya ad == "h2" və_ya ad == "h3" və_ya ad == "tr" və_ya ad == "ul" və_ya ad == "dt" və_ya ad == "dd" və_ya ad == "pre" və_ya ad == "hr" onda
+                əgər cari.təmizlə() != "" onda sətirlər.əlavə_et(cari.təmizlə())
+                cari = ""
+                əgər ad == "li" və deyil bağlayan onda cari = "• "
+            bitdi
+        yoxsa əgər gizli onda
+            k += 1
+        yoxsa əgər c == 10 və_ya c == 13 və_ya c == 9 və_ya c == 32 onda
+            əgər deyil boşluq onda cari += " "
+            boşluq = doğru
+            k += 1
+        yoxsa əgər c == 38 onda
+            dəyişən e = k + 1
+            dəyişən ad2 = ""
+            nə qədər ki e < veb_uzun və e < k + 8 və __oxu8(VEB_BUF + e) != 59
+                ad2 += simvol(__oxu8(VEB_BUF + e))
+                e += 1
+            bitdi
+            əgər ad2 == "amp" onda cari += "&"
+            əgər ad2 == "lt" onda cari += "<"
+            əgər ad2 == "gt" onda cari += ">"
+            əgər ad2 == "quot" onda cari += "'"
+            əgər ad2 == "nbsp" onda cari += " "
+            k = e + 1
+            boşluq = yalan
+        yoxsa
+            dəyişən s = k
+            nə qədər ki k < veb_uzun və __oxu8(VEB_BUF + k) != 60 və __oxu8(VEB_BUF + k) != 38 və __oxu8(VEB_BUF + k) > 32
+                k += 1
+            bitdi
+            cari += bufer_mətn(s, k)
+            boşluq = yalan
+        bitdi
+    bitdi
+    əgər cari.təmizlə() != "" onda sətirlər.əlavə_et(cari.təmizlə())
+    qaytar sətirlər
+bitdi
+
+veb_status = ""
+veb_başlıq_son = 0
+veb_son_ünvan = ""
+
+# Başlıq sahəsinin dəyəri (ad kiçik hərflə, məsələn "location"); yoxdursa ""
+funksiya http_sahə(ad)
+    dəyişən ab = mətn_baytları(ad + ":")
+    dəyişən n = uzunluq(ab)
+    dəyişən k = 0
+    nə qədər ki k < veb_başlıq_son
+        # sətrin başı k-dadır
+        dəyişən uyğun = k + n < veb_başlıq_son
+        dəyişən j = 0
+        nə qədər ki uyğun və j < n
+            dəyişən c = __oxu8(VEB_BUF + k + j)
+            əgər c >= 65 və c <= 90 onda c += 32
+            əgər c != ab[j] onda uyğun = yalan
+            j += 1
+        bitdi
+        dəyişən e = k
+        nə qədər ki e < veb_başlıq_son və __oxu8(VEB_BUF + e) != 13
+            e += 1
+        bitdi
+        əgər uyğun onda qaytar bufer_mətn(k + n, e).təmizlə()
+        k = e + 2
+    bitdi
+    qaytar ""
+bitdi
+
+# Yönləndirmələri (301, 302, 303, 307, 308) beş dəfəyə qədər izləyir
+funksiya veb_yüklə(ünvan)
+    dəyişən u = ünvan
+    dövr dəfə = 1-dən 5-ə qədər
+        əgər deyil veb_bir_yüklə(u) onda qaytar yalan
+        dəyişən st = veb_status.böl(" ")
+        dəyişən kod = ""
+        əgər uzunluq(st) > 1 onda kod = st[1]
+        əgər kod != "301" və kod != "302" və kod != "303" və kod != "307" və kod != "308" onda
+            veb_son_ünvan = u
+            qaytar doğru
+        bitdi
+        dəyişən yer = http_sahə("location")
+        əgər yer == "" onda
+            veb_son_ünvan = u
+            qaytar doğru
+        bitdi
+        əgər yer.başlayır("https://") onda
+            veb_status = "Sayt HTTPS-ə yönləndirir, TLS hələ yoxdur: " + yer
+            qaytar yalan
+        bitdi
+        əgər yer.başlayır("http://") onda
+            u = yer.kəs(7)
+        yoxsa əgər yer.başlayır("/") onda
+            dəyişən h = u.böl("/")
+            u = h[0] + yer
+        yoxsa
+            u = yer
+        bitdi
+    bitdi
+    veb_status = "Çox yönləndirmə"
+    qaytar yalan
+bitdi
+
+# "ad/yol" ünvanını HTTP ilə yükləyir; cavab VEB_BUF-dadır
+funksiya veb_bir_yüklə(ünvan)
+    dəyişən host = ünvan
+    dəyişən yol = "/"
+    əgər host.başlayır("http://") onda host = host.kəs(7)
+    dəyişən n = uzunluq(host)
+    dəyişən i = 0
+    nə qədər ki i < n
+        əgər host.kəs(i, i + 1) == "/" onda
+            yol = host.kəs(i)
+            host = host.kəs(0, i)
+            dayan
+        bitdi
+        i += 1
+    bitdi
+    dəyişən ip = dns_həll(host)
+    əgər ip == 0 onda
+        veb_status = "Ad həll olunmadı: " + host
+        qaytar yalan
+    bitdi
+    əgər deyil tcp_qoşul(ip, 80) onda
+        veb_status = "Qoşulmaq alınmadı: " + ip_mətn(ip) + ":80"
+        qaytar yalan
+    bitdi
+    dəyişən sorğu = "GET " + yol + " HTTP/1.0" + simvol(13) + simvol(10)
+    sorğu += "Host: " + host + simvol(13) + simvol(10)
+    sorğu += "User-Agent: SeaOS/0.9" + simvol(13) + simvol(10)
+    sorğu += "Connection: close" + simvol(13) + simvol(10) + simvol(13) + simvol(10)
+    tcp_yaz(sorğu)
+    tcp_hamısını_oxu(800)
+    veb_başlıq_son = http_başlıq_sonu()
+    əgər veb_başlıq_son < 0 onda
+        veb_status = "Cavab gəlmədi (${veb_uzun} bayt)"
+        qaytar yalan
+    bitdi
+    dəyişən s = 0
+    nə qədər ki s < veb_uzun və __oxu8(VEB_BUF + s) != 13
+        s += 1
+    bitdi
+    veb_status = bufer_mətn(0, s)
+    qaytar doğru
+bitdi
+
+funksiya əmr_veb(hissə)
+    əgər uzunluq(hissə) < 2 onda
+        göstər("İstifadə: veb <ad[/yol]>   məsələn: veb example.com")
+        qaytar boş
+    bitdi
+    əgər şb_ip == 0 onda
+        göstər("Şəbəkə ünvanı yoxdur.")
+        qaytar boş
+    bitdi
+    dəyişən t0 = __saat_mikros()
+    əgər deyil veb_yüklə(hissə[1]) onda
+        göstər(veb_status)
+        qaytar boş
+    bitdi
+    göstər("${veb_status}   ${veb_uzun} bayt, ${__böl(__saat_mikros() - t0, 1000)} ms")
+    dəyişən say = 0
+    hər s içində html_mətn(veb_başlıq_son)
+        əgər say < 24 onda
+            göstər("  " + qısalt(s, 110))
+            say += 1
+        bitdi
+    bitdi
+bitdi

@@ -682,6 +682,7 @@ funksiya app_çək(i)
     əgər n == 6 onda klk_çək(i)
     əgər n == 7 onda mon_çək(i)
     əgər n == 8 onda ay_çək(i)
+    əgər n == 9 onda br_çək(i)
 bitdi
 
 funksiya app_klaviş(i, c)
@@ -692,6 +693,10 @@ funksiya app_klaviş(i, c)
     bitdi
     əgər n == 8 onda
         ay_klaviş(i, c)
+        qaytar doğru
+    bitdi
+    əgər n == 9 onda
+        br_klaviş(i, c)
         qaytar doğru
     bitdi
     əgər n == 7 və c == 23 onda
@@ -706,6 +711,7 @@ funksiya app_klik(i, x, y)
     dəyişən n = pnöv(i)
     əgər n == 6 onda klk_klik(i, x, y)
     əgər n == 8 onda ay_klik(i, x, y)
+    əgər n == 9 onda br_klik(i, x, y)
 bitdi
 
 # Saniyədə bir: monitor ölçür və açıqdırsa yenilənir

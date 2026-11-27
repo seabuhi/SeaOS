@@ -1,0 +1,725 @@
+# ===============================================================
+#  SeaOS şəbəkəsi: PCI, Intel E1000 (82540EM) sürücüsü və IP yığını
+#
+#  Hər şey xam yaddaşdadır: deskriptor halqaları, paket buferləri,
+#  ARP cədvəli. Kəsmə işlədilmir — kart sorğu ilə oxunur (boş dövrdə
+#  və gözləyən əmrlərdə). Protokollar: Ethernet, ARP, IPv4, ICMP
+#  (ping və ona cavab), UDP, DHCP (ünvan almaq), DNS (ad həll etmək).
+#
+#  Ədədlər şəbəkə sırası ilə (böyük uc) yaddaşa bayt-bayt yazılır.
+#  IPv4 ünvanı bir ədəddir: 10.0.2.15 → 0x0A00020F.
+# ===============================================================
+
+NET_BAZA = 0x3B000000
+RX_DESC = 0x3B000000              # 32 × 16 bayt
+TX_DESC = 0x3B001000              # 8 × 16 bayt
+RX_BUF = 0x3B010000               # 32 × 2048
+TX_BUF = 0x3B030000               # 8 × 2048
+PAKET = 0x3B040000                # göndəriləcək kadrın qurulduğu yer
+QƏBUL = 0x3B048000                # son UDP cavabı (DHCP / DNS)
+ARP_CƏD = 0x3B04C000              # 16 × (ip 8, mac 8)
+MAC_YER = 0x3B04D000
+RX_SAY = 32
+TX_SAY = 8
+
+# ---------------- PCI ----------------
+funksiya pci_oxu(bus, cih, fk, ofs)
+    __io_yaz32(0xCF8, 0x80000000 | (bus << 16) | (cih << 11) | (fk << 8) | (ofs & 0xFC))
+    qaytar __io_oxu32(0xCFC)
+bitdi
+
+funksiya pci_yaz(bus, cih, fk, ofs, v)
+    __io_yaz32(0xCF8, 0x80000000 | (bus << 16) | (cih << 11) | (fk << 8) | (ofs & 0xFC))
+    __io_yaz32(0xCFC, v)
+bitdi
+
+funksiya pci_sinif_adı(sinf, alt)
+    əgər sinf == 1 onda qaytar "Disk nəzarətçisi"
+    əgər sinf == 2 onda qaytar "Şəbəkə kartı"
+    əgər sinf == 3 onda qaytar "Ekran adapteri"
+    əgər sinf == 4 onda qaytar "Multimedia"
+    əgər sinf == 6 və alt == 0 onda qaytar "Əsas körpü (host)"
+    əgər sinf == 6 və alt == 1 onda qaytar "ISA körpüsü"
+    əgər sinf == 6 onda qaytar "Körpü"
+    əgər sinf == 8 onda qaytar "Sistem qurğusu"
+    əgər sinf == 0x0C onda qaytar "Seriya şini (USB və s.)"
+    qaytar "Başqa qurğu"
+bitdi
+
+funksiya on6(v)
+    dəyişən r = ""
+    dəyişən rəq = "0123456789ABCDEF"
+    dövr k = 0-dan 3-ə qədər
+        dəyişən n = (v >> ((3 - k) * 4)) & 15
+        r += rəq.kəs(n, n + 1)
+    bitdi
+    qaytar r
+bitdi
+
+funksiya əmr_pci()
+    göstər("Şin:Qurğu  İstehsalçı:Model  Növ")
+    dövr cih = 0-dan 31-ə qədər
+        dəyişən v = pci_oxu(0, cih, 0, 0)
+        əgər (v & 0xFFFF) != 0xFFFF onda
+            dəyişən sinf = pci_oxu(0, cih, 0, 8)
+            dəyişən s = (sinf >> 24) & 255
+            dəyişən alt = (sinf >> 16) & 255
+            göstər("  00:${cih}      ${on6(v & 0xFFFF)}:${on6((v >> 16) & 0xFFFF)}   ${pci_sinif_adı(s, alt)}")
+        bitdi
+    bitdi
+bitdi
+
+# ---------------- E1000 ----------------
+e1k_baza = 0
+e1k_var = yalan
+rx_cari = 0
+tx_cari = 0
+tx_cəm = 0
+rx_cəm = 0
+
+funksiya e1k_oxu(r) => __oxu32(e1k_baza + r)
+
+funksiya e1k_yaz(r, v)
+    __yaz32(e1k_baza + r, v)
+bitdi
+
+funksiya gözlə_tik(n)
+    dəyişən t = tiklər() + n
+    nə qədər ki tiklər() < t
+        __dayan()
+    bitdi
+bitdi
+
+funksiya e1k_tap()
+    dövr cih = 0-dan 31-ə qədər
+        dəyişən v = pci_oxu(0, cih, 0, 0)
+        dəyişən satıcı = v & 0xFFFF
+        dəyişən model = (v >> 16) & 0xFFFF
+        əgər satıcı == 0x8086 və (model == 0x100E və_ya model == 0x100F və_ya model == 0x1004 və_ya model == 0x10D3) onda
+            e1k_baza = pci_oxu(0, cih, 0, 0x10) & 0xFFFFFFF0
+            # yaddaş əmrləri və şin ustası (DMA) açılır
+            dəyişən əmr = pci_oxu(0, cih, 0, 4)
+            pci_yaz(0, cih, 0, 4, əmr | 0x6)
+            qaytar doğru
+        bitdi
+    bitdi
+    qaytar yalan
+bitdi
+
+funksiya e1k_qur()
+    əgər deyil e1k_tap() onda qaytar yalan
+    # sıfırla, sonra əlaqəni qaldır
+    e1k_yaz(0x0000, e1k_oxu(0x0000) | 0x04000000)
+    gözlə_tik(2)
+    e1k_yaz(0x0000, (e1k_oxu(0x0000) | 0x60) & 0xFFFFFFF7)
+    e1k_yaz(0x00D8, 0xFFFFFFFF)       # bütün kəsmələr bağlı
+    e1k_oxu(0x00C0)
+    dövr k = 0-dan 127-ə qədər
+        e1k_yaz(0x5200 + k * 4, 0)
+    bitdi
+    # MAC ünvanı (EEPROM-dan RAL/RAH-a yüklənib)
+    dəyişən ral = e1k_oxu(0x5400)
+    dəyişən rah = e1k_oxu(0x5404)
+    __yaz8(MAC_YER, ral & 255)
+    __yaz8(MAC_YER + 1, (ral >> 8) & 255)
+    __yaz8(MAC_YER + 2, (ral >> 16) & 255)
+    __yaz8(MAC_YER + 3, (ral >> 24) & 255)
+    __yaz8(MAC_YER + 4, rah & 255)
+    __yaz8(MAC_YER + 5, (rah >> 8) & 255)
+    e1k_yaz(0x5404, rah | 0x80000000)  # ünvan etibarlıdır
+    # qəbul halqası
+    dövr k = 0-dan RX_SAY - 1-ə qədər
+        dəyişən d = RX_DESC + k * 16
+        __yaz64(d, RX_BUF + k * 2048)
+        __yaz64(d + 8, 0)
+    bitdi
+    e1k_yaz(0x2800, RX_DESC)
+    e1k_yaz(0x2804, 0)
+    e1k_yaz(0x2808, RX_SAY * 16)
+    e1k_yaz(0x2810, 0)
+    e1k_yaz(0x2818, RX_SAY - 1)
+    rx_cari = 0
+    # EN | BAM (yayım) | SECRC, bufer 2048
+    e1k_yaz(0x0100, 0x2 | 0x8000 | 0x04000000)
+    # göndərmə halqası
+    dövr k = 0-dan TX_SAY - 1-ə qədər
+        dəyişən d = TX_DESC + k * 16
+        __yaz64(d, TX_BUF + k * 2048)
+        __yaz64(d + 8, 0)
+        __yaz8(d + 12, 1)               # DD: boşdur
+    bitdi
+    e1k_yaz(0x3800, TX_DESC)
+    e1k_yaz(0x3804, 0)
+    e1k_yaz(0x3808, TX_SAY * 16)
+    e1k_yaz(0x3810, 0)
+    e1k_yaz(0x3818, 0)
+    tx_cari = 0
+    e1k_yaz(0x0400, 0x2 | 0x8 | (0x10 << 4) | (0x40 << 12))
+    e1k_yaz(0x0410, 0x0060200A)
+    e1k_var = doğru
+    qaytar doğru
+bitdi
+
+funksiya əlaqə_var() => e1k_var və (e1k_oxu(0x0008) & 2) != 0
+
+# Kadr göndərir (mənbə — xam yaddaşda, uzunluq baytla)
+funksiya e1k_göndər(mənbə, uzun)
+    əgər deyil e1k_var onda qaytar yalan
+    əgər uzun < 60 onda
+        dövr k = uzun-dan 59-a qədər
+            __yaz8(mənbə + k, 0)
+        bitdi
+        uzun = 60
+    bitdi
+    dəyişən d = TX_DESC + tx_cari * 16
+    dəyişən t = tiklər() + 50
+    nə qədər ki (__oxu8(d + 12) & 1) == 0 və tiklər() < t
+        __dayan()
+    bitdi
+    dəyişən buf = TX_BUF + tx_cari * 2048
+    dəyişən k8 = 0
+    nə qədər ki k8 + 8 <= uzun
+        __yaz64(buf + k8, __oxu64(mənbə + k8))
+        k8 += 8
+    bitdi
+    nə qədər ki k8 < uzun
+        __yaz8(buf + k8, __oxu8(mənbə + k8))
+        k8 += 1
+    bitdi
+    __yaz64(d, buf)
+    __yaz16(d + 8, uzun)
+    __yaz8(d + 10, 0)
+    __yaz8(d + 11, 0x0B)                # EOP | IFCS | RS
+    __yaz8(d + 12, 0)
+    tx_cari = __qalıq(tx_cari + 1, TX_SAY)
+    e1k_yaz(0x3818, tx_cari)
+    tx_cəm += 1
+    qaytar doğru
+bitdi
+
+# ---------------- bayt köməkçiləri ----------------
+funksiya be16(a) => (__oxu8(a) << 8) | __oxu8(a + 1)
+funksiya be32(a) => (be16(a) << 16) | be16(a + 2)
+
+funksiya ybe16(a, v)
+    __yaz8(a, (v >> 8) & 255)
+    __yaz8(a + 1, v & 255)
+bitdi
+
+funksiya ybe32(a, v)
+    ybe16(a, (v >> 16) & 0xFFFF)
+    ybe16(a + 2, v & 0xFFFF)
+bitdi
+
+funksiya köçür(h, m, n)
+    dövr k = 0-dan n - 1-ə qədər
+        __yaz8(h + k, __oxu8(m + k))
+    bitdi
+bitdi
+
+funksiya eyni_baytlar(a, b, n)
+    dövr k = 0-dan n - 1-ə qədər
+        əgər __oxu8(a + k) != __oxu8(b + k) onda qaytar yalan
+    bitdi
+    qaytar doğru
+bitdi
+
+# İnternet yoxlama cəmi (16 bitlik sözlərin birlər tamamlayıcı cəmi)
+funksiya yoxlama_cəmi(a, n)
+    dəyişən c = 0
+    dəyişən k = 0
+    nə qədər ki k + 1 < n
+        c += be16(a + k)
+        k += 2
+    bitdi
+    əgər k < n onda c += __oxu8(a + k) << 8
+    nə qədər ki (c >> 16) != 0
+        c = (c & 0xFFFF) + (c >> 16)
+    bitdi
+    qaytar (0 - c - 1) & 0xFFFF
+bitdi
+
+funksiya ip_mətn(ip) => "${(ip >> 24) & 255}.${(ip >> 16) & 255}.${(ip >> 8) & 255}.${ip & 255}"
+
+funksiya mac_mətn(a)
+    dəyişən r = ""
+    dəyişən rəq = "0123456789abcdef"
+    dövr k = 0-dan 5-ə qədər
+        dəyişən b = __oxu8(a + k)
+        əgər k > 0 onda r += ":"
+        r += rəq.kəs(b >> 4, (b >> 4) + 1) + rəq.kəs(b & 15, (b & 15) + 1)
+    bitdi
+    qaytar r
+bitdi
+
+# "10.0.2.15" → ədəd; alınmasa -1. Rəqəmlər tipli cədvəldən tapılır.
+funksiya ip_oxu(m)
+    dəyişən ip = 0
+    dəyişən oktet = 0
+    dəyişən rəqəm_say = 0
+    dəyişən nöqtə_say = 0
+    dəyişən rəq = "0123456789"
+    dəyişən i = 0
+    dəyişən n = uzunluq(m)
+    nə qədər ki i < n
+        dəyişən ch = m.kəs(i, i + 1)
+        əgər ch == "." onda
+            əgər rəqəm_say == 0 və_ya oktet > 255 onda qaytar -1
+            ip = (ip << 8) | oktet
+            oktet = 0
+            rəqəm_say = 0
+            nöqtə_say += 1
+        yoxsa
+            dəyişən d = -1
+            dövr q = 0-dan 9-a qədər
+                əgər rəq.kəs(q, q + 1) == ch onda d = q
+            bitdi
+            əgər d < 0 onda qaytar -1
+            oktet = oktet * 10 + d
+            rəqəm_say += 1
+        bitdi
+        i += 1
+    bitdi
+    əgər nöqtə_say != 3 və_ya rəqəm_say == 0 və_ya oktet > 255 onda qaytar -1
+    qaytar (ip << 8) | oktet
+bitdi
+
+# ---------------- vəziyyət ----------------
+şb_ip = 0
+şb_maska = 0
+şb_şlüz = 0
+şb_dns = 0
+şb_dhcp_server = 0
+qəbul_növ = 0                    # 0 heç nə, 1 DHCP, 2 DNS
+qəbul_uzun = 0
+ping_seq_gələn = -1
+ping_vaxt_gələn = 0
+şb_id = 1
+dns_port = 40000
+
+# ---------------- ARP ----------------
+funksiya arp_tap(ip)
+    dövr k = 0-dan 15-ə qədər
+        əgər __oxu64(ARP_CƏD + k * 16) == ip və ip != 0 onda qaytar ARP_CƏD + k * 16 + 8
+    bitdi
+    qaytar 0
+bitdi
+
+arp_növbə = 0
+funksiya arp_yadda(ip, mac)
+    əgər arp_tap(ip) != 0 onda
+        köçür(arp_tap(ip), mac, 6)
+        qaytar boş
+    bitdi
+    dəyişən yer = ARP_CƏD + arp_növbə * 16
+    __yaz64(yer, ip)
+    köçür(yer + 8, mac, 6)
+    arp_növbə = __qalıq(arp_növbə + 1, 16)
+bitdi
+
+# Ethernet başlığı: hədəf MAC (0 — yayım), növ
+funksiya eth_başlıq(hədəf_mac, növ)
+    dövr k = 0-dan 5-ə qədər
+        əgər hədəf_mac == 0 onda __yaz8(PAKET + k, 255) yoxsa __yaz8(PAKET + k, __oxu8(hədəf_mac + k))
+    bitdi
+    köçür(PAKET + 6, MAC_YER, 6)
+    ybe16(PAKET + 12, növ)
+bitdi
+
+funksiya arp_göndər(əməl, hədəf_mac, hədəf_ip)
+    eth_başlıq(hədəf_mac, 0x0806)
+    dəyişən a = PAKET + 14
+    ybe16(a, 1)
+    ybe16(a + 2, 0x0800)
+    __yaz8(a + 4, 6)
+    __yaz8(a + 5, 4)
+    ybe16(a + 6, əməl)
+    köçür(a + 8, MAC_YER, 6)
+    ybe32(a + 14, şb_ip)
+    dövr k = 0-dan 5-ə qədər
+        əgər hədəf_mac == 0 onda __yaz8(a + 18 + k, 0) yoxsa __yaz8(a + 18 + k, __oxu8(hədəf_mac + k))
+    bitdi
+    ybe32(a + 24, hədəf_ip)
+    e1k_göndər(PAKET, 42)
+bitdi
+
+# IP üçün MAC: yerli şəbəkədədirsə özü, deyilsə şlüz
+funksiya mac_həll(ip)
+    dəyişən hədəf = ip
+    əgər (ip & şb_maska) != (şb_ip & şb_maska) onda hədəf = şb_şlüz
+    dəyişən m = arp_tap(hədəf)
+    əgər m != 0 onda qaytar m
+    dövr dəfə = 1-dən 3-ə qədər
+        arp_göndər(1, 0, hədəf)
+        dəyişən t = tiklər() + 50
+        nə qədər ki tiklər() < t
+            şb_sorğu()
+            m = arp_tap(hədəf)
+            əgər m != 0 onda qaytar m
+            __dayan()
+        bitdi
+    bitdi
+    qaytar 0
+bitdi
+
+# ---------------- IPv4 / UDP / ICMP ----------------
+# PAKET + 14-dən IP başlığı, + 34-dən məlumat. Məlumat artıq yazılıb.
+funksiya ip_göndər(hədəf_mac, hədəf_ip, proto, məlumat_uzun)
+    eth_başlıq(hədəf_mac, 0x0800)
+    dəyişən a = PAKET + 14
+    __yaz8(a, 0x45)
+    __yaz8(a + 1, 0)
+    ybe16(a + 2, 20 + məlumat_uzun)
+    ybe16(a + 4, şb_id)
+    şb_id = (şb_id + 1) & 0xFFFF
+    ybe16(a + 6, 0)
+    __yaz8(a + 8, 64)
+    __yaz8(a + 9, proto)
+    ybe16(a + 10, 0)
+    ybe32(a + 12, şb_ip)
+    ybe32(a + 16, hədəf_ip)
+    ybe16(a + 10, yoxlama_cəmi(a, 20))
+    qaytar e1k_göndər(PAKET, 34 + məlumat_uzun)
+bitdi
+
+# UDP: məlumat PAKET + 42-dən yazılmış olmalıdır
+funksiya udp_göndər(hədəf_mac, hədəf_ip, mənbə_port, hədəf_port, uzun)
+    dəyişən u = PAKET + 34
+    ybe16(u, mənbə_port)
+    ybe16(u + 2, hədəf_port)
+    ybe16(u + 4, 8 + uzun)
+    ybe16(u + 6, 0)
+    qaytar ip_göndər(hədəf_mac, hədəf_ip, 17, 8 + uzun)
+bitdi
+
+# Gələn kadrı emal edir
+funksiya kadr_emal(a, uzun)
+    dəyişən növ = be16(a + 12)
+    əgər növ == 0x0806 onda
+        dəyişən əməl = be16(a + 20)
+        dəyişən göndərən_ip = be32(a + 28)
+        dəyişən hədəf_ip = be32(a + 38)
+        əgər göndərən_ip != 0 onda arp_yadda(göndərən_ip, a + 22)
+        əgər əməl == 1 və hədəf_ip == şb_ip və şb_ip != 0 onda arp_göndər(2, a + 22, göndərən_ip)
+        qaytar boş
+    bitdi
+    əgər növ != 0x0800 onda qaytar boş
+    dəyişən ip = a + 14
+    dəyişən ihl = (__oxu8(ip) & 15) * 4
+    dəyişən proto = __oxu8(ip + 9)
+    dəyişən mənbə = be32(ip + 12)
+    dəyişən cəm = be16(ip + 2)
+    dəyişən d = ip + ihl
+    dəyişən d_uzun = cəm - ihl
+    əgər proto == 1 onda
+        dəyişən tip = __oxu8(d)
+        əgər tip == 0 onda
+            ping_seq_gələn = be16(d + 6)
+            ping_vaxt_gələn = __saat_mikros()
+        yoxsa əgər tip == 8 və şb_ip != 0 onda
+            # bizə ping: eyni məlumatla cavab
+            köçür(PAKET + 34, d, d_uzun)
+            __yaz8(PAKET + 34, 0)
+            ybe16(PAKET + 36, 0)
+            ybe16(PAKET + 36, yoxlama_cəmi(PAKET + 34, d_uzun))
+            ip_göndər(a + 6, mənbə, 1, d_uzun)
+        bitdi
+    yoxsa əgər proto == 6 onda
+        tcp_emal(mənbə, d, d_uzun)
+    yoxsa əgər proto == 17 onda
+        dəyişən hədəf_port = be16(d + 2)
+        dəyişən u_uzun = be16(d + 4) - 8
+        əgər u_uzun > 0 və u_uzun < 0x3000 və (hədəf_port == 68 və_ya hədəf_port == dns_port) onda
+            köçür(QƏBUL, d + 8, u_uzun)
+            qəbul_uzun = u_uzun
+            əgər hədəf_port == 68 onda qəbul_növ = 1 yoxsa qəbul_növ = 2
+        bitdi
+    bitdi
+bitdi
+
+# Gəlmiş bütün kadrları oxuyur (boş dövrdən də çağırılır)
+funksiya şb_sorğu()
+    əgər deyil e1k_var onda qaytar boş
+    dəyişən say = 0
+    nə qədər ki say < RX_SAY
+        dəyişən d = RX_DESC + rx_cari * 16
+        əgər (__oxu8(d + 12) & 1) == 0 onda qaytar boş
+        dəyişən uzun = __oxu16(d + 8)
+        rx_cəm += 1
+        əgər (__oxu8(d + 12) & 2) != 0 və uzun >= 14 onda kadr_emal(RX_BUF + rx_cari * 2048, uzun)
+        __yaz8(d + 12, 0)
+        e1k_yaz(0x2818, rx_cari)
+        rx_cari = __qalıq(rx_cari + 1, RX_SAY)
+        say += 1
+    bitdi
+bitdi
+
+funksiya cavab_gözlə(növ, tik)
+    dəyişən t = tiklər() + tik
+    nə qədər ki tiklər() < t
+        şb_sorğu()
+        əgər qəbul_növ == növ onda qaytar doğru
+        __dayan()
+    bitdi
+    qaytar yalan
+bitdi
+
+# ---------------- DHCP ----------------
+dhcp_xid = 0x53654F53            # "SeOS"
+
+funksiya dhcp_paket(mesaj, istənən_ip)
+    dəyişən b = PAKET + 42
+    dövr k = 0-dan 299-a qədər
+        __yaz8(b + k, 0)
+    bitdi
+    __yaz8(b, 1)
+    __yaz8(b + 1, 1)
+    __yaz8(b + 2, 6)
+    ybe32(b + 4, dhcp_xid)
+    ybe16(b + 10, 0x8000)
+    köçür(b + 28, MAC_YER, 6)
+    ybe32(b + 236, 0x63825363)
+    dəyişən o = b + 240
+    __yaz8(o, 53)
+    __yaz8(o + 1, 1)
+    __yaz8(o + 2, mesaj)
+    o += 3
+    əgər istənən_ip != 0 onda
+        __yaz8(o, 50)
+        __yaz8(o + 1, 4)
+        ybe32(o + 2, istənən_ip)
+        __yaz8(o + 6, 54)
+        __yaz8(o + 7, 4)
+        ybe32(o + 8, şb_dhcp_server)
+        o += 12
+    bitdi
+    __yaz8(o, 55)
+    __yaz8(o + 1, 3)
+    __yaz8(o + 2, 1)
+    __yaz8(o + 3, 3)
+    __yaz8(o + 4, 6)
+    __yaz8(o + 5, 255)
+    udp_göndər(0, 0xFFFFFFFF, 68, 67, 300)
+bitdi
+
+# Cavabdakı seçimləri oxuyur; mesajın növünü qaytarır
+funksiya dhcp_oxu()
+    əgər be32(QƏBUL + 4) != dhcp_xid onda qaytar 0
+    dəyişən növ = 0
+    dəyişən o = QƏBUL + 240
+    dəyişən son = QƏBUL + qəbul_uzun
+    nə qədər ki o < son və __oxu8(o) != 255
+        dəyişən kod = __oxu8(o)
+        əgər kod == 0 onda
+            o += 1
+        yoxsa
+            dəyişən l = __oxu8(o + 1)
+            əgər kod == 53 onda növ = __oxu8(o + 2)
+            əgər kod == 1 onda şb_maska = be32(o + 2)
+            əgər kod == 3 onda şb_şlüz = be32(o + 2)
+            əgər kod == 6 onda şb_dns = be32(o + 2)
+            əgər kod == 54 onda şb_dhcp_server = be32(o + 2)
+            o += 2 + l
+        bitdi
+    bitdi
+    qaytar növ
+bitdi
+
+funksiya dhcp_al()
+    əgər deyil e1k_var onda qaytar yalan
+    şb_ip = 0
+    dövr dəfə = 1-dən 3-ə qədər
+        qəbul_növ = 0
+        dhcp_paket(1, 0)
+        əgər cavab_gözlə(1, 250) və dhcp_oxu() == 2 onda
+            dəyişən təklif = be32(QƏBUL + 16)
+            qəbul_növ = 0
+            dhcp_paket(3, təklif)
+            əgər cavab_gözlə(1, 250) və dhcp_oxu() == 5 onda
+                şb_ip = təklif
+                qaytar doğru
+            bitdi
+        bitdi
+    bitdi
+    qaytar yalan
+bitdi
+
+# ---------------- DNS ----------------
+# Ad → IPv4. Tapılmasa 0.
+funksiya dns_həll(ad)
+    əgər şb_ip == 0 və_ya şb_dns == 0 onda qaytar 0
+    dəyişən birbaşa = ip_oxu(ad)
+    əgər birbaşa >= 0 onda qaytar birbaşa
+    dəyişən mac = mac_həll(şb_dns)
+    əgər mac == 0 onda qaytar 0
+    dəyişən q = PAKET + 42
+    ybe16(q, 0x5EA0)
+    ybe16(q + 2, 0x0100)
+    ybe16(q + 4, 1)
+    ybe16(q + 6, 0)
+    ybe16(q + 8, 0)
+    ybe16(q + 10, 0)
+    # ad nöqtələrlə hissələrə bölünür: 3www7example3com0
+    dəyişən o = q + 12
+    hər hissə içində ad.böl(".")
+        dəyişən b = mətn_baytları(hissə)
+        __yaz8(o, uzunluq(b))
+        dövr k = 0-dan uzunluq(b) - 1-ə qədər
+            __yaz8(o + 1 + k, b[k])
+        bitdi
+        o += 1 + uzunluq(b)
+    bitdi
+    __yaz8(o, 0)
+    ybe16(o + 1, 1)
+    ybe16(o + 3, 1)
+    dəyişən uzun = o + 5 - q
+    dns_port = 40000 + __qalıq(tiklər(), 20000)
+    dövr dəfə = 1-dən 2-yə qədər
+        qəbul_növ = 0
+        udp_göndər(mac, şb_dns, dns_port, 53, uzun)
+        əgər cavab_gözlə(2, 200) onda qaytar dns_cavab()
+    bitdi
+    qaytar 0
+bitdi
+
+funksiya dns_adı_keç(a)
+    nə qədər ki __oxu8(a) != 0
+        əgər (__oxu8(a) & 0xC0) == 0xC0 onda qaytar a + 2
+        a += 1 + __oxu8(a)
+    bitdi
+    qaytar a + 1
+bitdi
+
+funksiya dns_cavab()
+    dəyişən sual = be16(QƏBUL + 4)
+    dəyişən cavab = be16(QƏBUL + 6)
+    dəyişən a = QƏBUL + 12
+    dövr k = 1-dən sual-a qədər
+        a = dns_adı_keç(a) + 4
+    bitdi
+    dövr k = 1-dən cavab-a qədər
+        a = dns_adı_keç(a)
+        dəyişən tip = be16(a)
+        dəyişən rl = be16(a + 8)
+        əgər tip == 1 və rl == 4 onda qaytar be32(a + 10)
+        a += 10 + rl
+    bitdi
+    qaytar 0
+bitdi
+
+# ---------------- ICMP ping ----------------
+funksiya ping_bir(ip, seq)
+    dəyişən mac = mac_həll(ip)
+    əgər mac == 0 onda qaytar -2
+    dəyişən c = PAKET + 34
+    __yaz8(c, 8)
+    __yaz8(c + 1, 0)
+    ybe16(c + 2, 0)
+    ybe16(c + 4, 0x5EA)
+    ybe16(c + 6, seq)
+    dövr k = 0-dan 31-ə qədər
+        __yaz8(c + 8 + k, 97 + __qalıq(k, 26))
+    bitdi
+    ybe16(c + 2, yoxlama_cəmi(c, 40))
+    ping_seq_gələn = -1
+    dəyişən t0 = __saat_mikros()
+    ip_göndər(mac, ip, 1, 40)
+    # hlt olmadan sorğu: cavab vaxtı taymerin 10 ms-lik addımına bağlı qalmasın
+    dəyişən son = tiklər() + 200
+    nə qədər ki tiklər() < son
+        şb_sorğu()
+        əgər ping_seq_gələn == seq onda qaytar ping_vaxt_gələn - t0
+    bitdi
+    qaytar -1
+bitdi
+
+# ---------------- qabıq əmrləri ----------------
+funksiya şəbəkə_qur()
+    əgər deyil e1k_qur() onda qaytar yalan
+    # əlaqə qalxana qədər gözlə (2 saniyəyə qədər)
+    dəyişən t = tiklər() + 200
+    nə qədər ki deyil əlaqə_var() və tiklər() < t
+        __dayan()
+    bitdi
+    gözlə_tik(20)
+    qaytar dhcp_al()
+bitdi
+
+funksiya əmr_şəbəkə()
+    əgər deyil e1k_var onda
+        göstər("Şəbəkə kartı tapılmadı (Intel E1000 gözlənilir).")
+        qaytar boş
+    bitdi
+    göstər("Kart:    Intel E1000, MAC ${mac_mətn(MAC_YER)}")
+    dəyişən əl = "yoxdur"
+    əgər əlaqə_var() onda əl = "var"
+    göstər("Əlaqə:   ${əl}")
+    göstər("Paketlər: göndərilib ${tx_cəm}, alınıb ${rx_cəm}   [TDH ${e1k_oxu(0x3810)} TDT ${e1k_oxu(0x3818)} RDH ${e1k_oxu(0x2810)} RDT ${e1k_oxu(0x2818)} STATUS ${on6(e1k_oxu(8) & 0xFFFF)} TCTL ${on6(e1k_oxu(0x400) & 0xFFFF)} RCTL ${on6(e1k_oxu(0x100) & 0xFFFF)}]")
+    əgər şb_ip == 0 onda
+        göstər("IP:      alınmayıb ('dhcp' yazın)")
+        qaytar boş
+    bitdi
+    göstər("IP:      ${ip_mətn(şb_ip)}   maska ${ip_mətn(şb_maska)}")
+    göstər("Şlüz:    ${ip_mətn(şb_şlüz)}")
+    göstər("DNS:     ${ip_mətn(şb_dns)}")
+bitdi
+
+funksiya əmr_dhcp()
+    əgər deyil e1k_var onda
+        göstər("Şəbəkə kartı yoxdur.")
+        qaytar boş
+    bitdi
+    göstər("DHCP: ünvan istənilir...")
+    əgər dhcp_al() onda
+        göstər("Alındı: ${ip_mətn(şb_ip)}, şlüz ${ip_mətn(şb_şlüz)}, DNS ${ip_mətn(şb_dns)}")
+    yoxsa
+        göstər("DHCP cavab vermədi.")
+    bitdi
+bitdi
+
+funksiya əmr_dns(hissə)
+    əgər uzunluq(hissə) < 2 onda
+        göstər("İstifadə: dns <ad>   məsələn: dns seabuhi.com")
+        qaytar boş
+    bitdi
+    dəyişən t0 = __saat_mikros()
+    dəyişən ip = dns_həll(hissə[1])
+    əgər ip == 0 onda
+        göstər("Tapılmadı: ${hissə[1]}")
+    yoxsa
+        göstər("${hissə[1]} → ${ip_mətn(ip)}   (${__böl(__saat_mikros() - t0, 1000)} ms)")
+    bitdi
+bitdi
+
+funksiya əmr_ping(hissə)
+    əgər uzunluq(hissə) < 2 onda
+        göstər("İstifadə: ping <ip və ya ad>")
+        qaytar boş
+    bitdi
+    əgər şb_ip == 0 onda
+        göstər("Şəbəkə ünvanı yoxdur.")
+        qaytar boş
+    bitdi
+    dəyişən ip = dns_həll(hissə[1])
+    əgər ip == 0 onda
+        göstər("Ad həll olunmadı: ${hissə[1]}")
+        qaytar boş
+    bitdi
+    göstər("PING ${hissə[1]} (${ip_mətn(ip)}), 32 bayt:")
+    dəyişən alındı = 0
+    dövr seq = 1-dən 4-ə qədər
+        dəyişən r = ping_bir(ip, seq)
+        əgər r >= 0 onda
+            dəyişən ms = __böl(r, 1000)
+            dəyişən kəsr = __böl(__qalıq(r, 1000), 100)
+            göstər("  cavab ${ip_mətn(ip)}: seq=${seq} vaxt=${ms}.${kəsr} ms")
+            alındı += 1
+        yoxsa əgər r == -2 onda
+            göstər("  şlüzün MAC ünvanı tapılmadı")
+        yoxsa
+            göstər("  cavab yoxdur (seq=${seq})")
+        bitdi
+        gözlə_tik(30)
+    bitdi
+    göstər("4 göndərildi, ${alındı} alındı")
+bitdi

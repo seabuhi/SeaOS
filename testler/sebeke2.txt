@@ -1,0 +1,21 @@
+<<esc>><<noenter>>
+<<gozle>>
+şəbəkə
+dns seabuhi.com
+<<gozle>>
+<<gozle>>
+dns google.com
+<<gozle>>
+<<gozle>>
+ping 10.0.2.2
+<<gozle>>
+<<gozle>>
+<<gozle>>
+<<gozle>>
+ping google.com
+<<gozle>>
+<<gozle>>
+<<gozle>>
+<<gozle>>
+<<gozle>>
+<<sekil:sb1>>
