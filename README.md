@@ -85,7 +85,8 @@ TCP. Açılışda sistem DHCP ilə ünvan alır, qabıqda `ping`, `dns`, `veb` �
 
 Brauzer səhifəni HTTP ilə yükləyir, yönləndirmələri izləyir, HTML-dən başlığı, görünən mətni
 və keçidləri çıxarır, mətni pəncərənin eninə görə sarıyır. Keçidlər `[n]` kimi görünür: Tab
-seçir, Enter açır, Backspace geri qaytarır. Şəkildə dünyanın ilk veb saytı açılıb, CERN-in
+seçir, Enter açır, Backspace geri qaytarır, `Ctrl+S` səhifəni `/sənədlər`-ə saxlayır. Qabıqda
+`endir` əmri wget kimi işləyir: ünvanı yükləyib faylı diskə yazır. Şəkildə dünyanın ilk veb saytı açılıb, CERN-in
 1991-ci il səhifəsi. Hələ olmayan şey: HTTPS. Bunun üçün TLS lazımdır, onu da Sea-da yazmaq
 istəyirəm, amma bu ayrıca böyük işdir.
 
@@ -220,7 +221,8 @@ Fayl:     yaz <fayl> <mətn>, oxu <fayl> (cat)
 Proqram:  qeyd <fayl>, fayllar, kalkulyator, monitor, ayarlar, işlət <fayl.sea>, başlat <fayl.sea>
 Proses:   proseslər (ps), dayandır <pid>
 Paket:    paket siyahı, paket yüklə <ad>
-Şəbəkə:   şəbəkə (ip), pci, dhcp, dns <ad>, ping <ip|ad>, veb <ad[/yol]>, brauzer [ad]
+Şəbəkə:   şəbəkə (ip), pci, dhcp, dns <ad>, ping <ip|ad>, veb <ad[/yol]>, brauzer [ad],
+          endir <ünvan> [fayl]
 Başqa:    əks <mətn>, hesabla 12 + 30, təqvim, ölç, yaddaş_sınaq, format (diski sıfırlayır)
 ```
 
