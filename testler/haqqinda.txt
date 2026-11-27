@@ -1,0 +1,11 @@
+<<esc>><<noenter>>
+<<gozle>>
+haqqında
+<<gozle>>
+<<gozle>>
+<<sekil:hq1>>
+<<c-w>><<noenter>>
+monitor
+<<gozle>>
+<<gozle>>
+<<sekil:hq2>>

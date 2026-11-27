@@ -1294,7 +1294,7 @@ funksiya əmri_işlət(sətir)
     yoxsa əgər əmr == "yaddaş" və_ya əmr == "yaddas" onda
         yaddaş_göstər()
     yoxsa əgər əmr == "haqqında" və_ya əmr == "haqqinda" onda
-        haqqında_göstər()
+        əgər qr_var onda hq_aç() yoxsa haqqında_göstər()
     yoxsa əgər əmr == "əks" və_ya əmr == "eks" onda
         dəyişən m = ""
         dövr i = 1-dən uzunluq(hissə) - 1-ə qədər

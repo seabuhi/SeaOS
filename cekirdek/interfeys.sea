@@ -220,7 +220,7 @@ funksiya başm_çək()
     qr_yumru(x + 24, ay + 16, 40, 40, 20, R_AKSENT, 255)
     dəyişən sw = qr_yazı_eni("S", 22)
     qr_yazı(x + 24 + __böl(40 - sw, 2), ay + 23, "S", 22, 0xFFFFFF)
-    qr_mətn_aa(x + 76, ay + 14, "SeaOS 0.8", R_MƏTN, -1)
+    qr_mətn_aa(x + 76, ay + 14, "SeaOS " + SEAOS_VERSİYA, R_MƏTN, -1)
     qr_mətn_aa(x + 76, ay + 14 + AA_HÜND - 2, "Sea dilində", R_MƏTN_SÖNÜK, -1)
     dövr k = 0-dan 2-yə qədər
         dəyişən gx = başm_güc_x(k)

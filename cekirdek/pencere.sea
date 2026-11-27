@@ -576,7 +576,7 @@ funksiya app_aç(id)
             göstər("Nümunə proqram tapılmadı: ${yol}")
         bitdi
     yoxsa
-        yeni_pəncərə(1)
+        hq_aç()
     bitdi
 bitdi
 
@@ -1071,6 +1071,7 @@ funksiya yeni_pəncərə(növ)
     dəyişən i = -1
     əgər növ == 3 onda qaytar fm_aç_pəncərə()
     əgər növ == 4 onda qaytar red_aç("qeydlər.txt")
+    əgər növ == 1 onda qaytar hq_aç()
     əgər növ == 6 onda qaytar klk_aç()
     əgər növ == 7 onda qaytar mon_aç()
     əgər növ == 8 onda qaytar ay_aç()

@@ -516,8 +516,10 @@ funksiya mon_çək(i)
         əgər pcanlı(j) == 1 onda açıq += 1
     bitdi
     mon_kart(x, ky2, kw, "Disk (SeaFS)", disk)
-    mon_kart(x + kw + 12, ky2, kw, "Ekran", "${qr_en} × ${qr_hünd}")
-    mon_kart(x + 2 * (kw + 12), ky2, kw, "Pəncərələr", "${açıq}")
+    mon_kart(x + kw + 12, ky2, kw, "Paketlər (gön. / al.)", "${tx_cəm} / ${rx_cəm}")
+    dəyişən şb = "yoxdur"
+    əgər şb_ip != 0 onda şb = ip_mətn(şb_ip)
+    mon_kart(x + 2 * (kw + 12), ky2, kw, "Şəbəkə", şb)
     # proseslər
     dəyişən py0 = ky2 + 96
     qr_mətn_aa(x, py0, "Proseslər", R_MƏTN_SÖNÜK, -1)
@@ -676,6 +678,53 @@ funksiya ay_klaviş(i, c)
     ekran_yenilə()
 bitdi
 
+# ===============================================================
+#  Haqqında: sistem kartı
+# ===============================================================
+SEAOS_VERSİYA = "0.9"
+
+funksiya hq_aç() => tək_aç(10, "Haqqında", 820, 570)
+
+funksiya hq_sətir(x, y, ad, dəyər)
+    qr_mətn_aa(x, y, ad, R_MƏTN_SÖNÜK, -1)
+    qr_mətn_aa(x + 170, y, dəyər, R_MƏTN, -1)
+bitdi
+
+funksiya hq_çək(i)
+    içəri_təmizlə(i)
+    dəyişən x = px(i) + 40
+    dəyişən y = py(i) + BAŞLIQ_HÜND + 40
+    # loqo
+    qr_kölgə(x, y, 150, 150, 34, 5)
+    qr_yumru_qrad(x, y, 150, 150, 34, 0x38BDF8, 0x1D4ED8)
+    qr_doldur_alfa(x + 34, y + 1, 82, 1, 0xFFFFFF, 90)
+    dəyişən sw = qr_yazı_eni("S", 96)
+    qr_yazı(x + __böl(150 - sw, 2), y + 14, "S", 96, 0xFFFFFF)
+    # mətn
+    dəyişən tx = x + 190
+    qr_yazı(tx, y - 6, "SeaOS", 44, R_MƏTN)
+    qr_mətn_aa(tx + 4, y + 52, "Versiya " + SEAOS_VERSİYA + "  ·  Sea dilində yazılmış əməliyyat sistemi", R_MƏTN_SÖNÜK, -1)
+    dəyişən ry = y + 52 + AA_HÜND + 22
+    dəyişən ad = AA_HÜND + 10
+    hq_sətir(tx + 4, ry, "Prosessor", "x86-64, ~${TSC_MHZ} MHz")
+    hq_sətir(tx + 4, ry + ad, "Yaddaş", "${__böl(yaddaş_cəmi(), 1048576)} MB  (yığın ${__böl(__yığın_son - 0x1000000, 1048576)} MB)")
+    hq_sətir(tx + 4, ry + ad * 2, "Ekran", "${qr_en} × ${qr_hünd}, 32 bit")
+    dəyişən disk = "yoxdur"
+    əgər fs_var onda disk = "SeaFS, ${__böl((sb_bloklar - sf_boş_bloklar()) * 100, sb_bloklar)}% dolu"
+    hq_sətir(tx + 4, ry + ad * 3, "Disk", disk)
+    dəyişən şb = "yoxdur"
+    əgər e1k_var onda şb = "Intel E1000"
+    əgər şb_ip != 0 onda şb = şb + ", " + ip_mətn(şb_ip)
+    hq_sətir(tx + 4, ry + ad * 4, "Şəbəkə", şb)
+    hq_sətir(tx + 4, ry + ad * 5, "İşləmə vaxtı", mon_vaxt(__böl(tiklər(), 100)))
+    hq_sətir(tx + 4, ry + ad * 6, "Çəkirdək", "${__böl(__oxu32(BM + BM_ÇƏK_SEKTOR) * 512, 1024)} KB, 64 bit uzun rejim")
+    # alt qeyd
+    dəyişən ay = py(i) + ph(i) - 2 * AA_HÜND - 30
+    qr_doldur_alfa(px(i) + 30, ay - 14, pen(i) - 60, 1, 0xFFFFFF, 24)
+    qr_mətn_aa(px(i) + 40, ay, "Boot sektorundan brauzerə qədər hər şey Sea dilindədir:", R_MƏTN_SÖNÜK, -1)
+    qr_mətn_aa(px(i) + 40, ay + AA_HÜND + 2, "yükləyici, çəkirdək, sürücülər, TCP/IP, şriftlər, pəncərələr, proqramlar.", R_MƏTN_SÖNÜK, -1)
+bitdi
+
 # ---------------- ümumi marşrut ----------------
 funksiya app_çək(i)
     dəyişən n = pnöv(i)
@@ -683,6 +732,7 @@ funksiya app_çək(i)
     əgər n == 7 onda mon_çək(i)
     əgər n == 8 onda ay_çək(i)
     əgər n == 9 onda br_çək(i)
+    əgər n == 10 onda hq_çək(i)
 bitdi
 
 funksiya app_klaviş(i, c)
@@ -699,7 +749,7 @@ funksiya app_klaviş(i, c)
         br_klaviş(i, c)
         qaytar doğru
     bitdi
-    əgər n == 7 və c == 23 onda
+    əgər (n == 7 və_ya n == 10) və c == 23 onda
         pəncərə_bağla(i)
         ekran_yenilə()
         qaytar doğru
