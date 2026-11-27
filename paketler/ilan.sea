@@ -10,6 +10,9 @@ dəyişən dy = 0
 dəyişən yem = [0, 0]
 dəyişən xal = 0
 dəyişən rekord = 0
+REKORD_FAYL = "/sənədlər/ilan_rekord.txt"
+# rekord diskdə saxlanır: oyunu bağlayıb açanda itmir
+əgər fayl_var(REKORD_FAYL) onda rekord = ədəd(fayl_oxu(REKORD_FAYL))
 dəyişən bitdi_mi = yalan
 dəyişən başladı = yalan
 
@@ -85,7 +88,10 @@ funksiya addım()
     bitdi
     əgər nx == yem[0] və ny == yem[1] onda
         xal += 1
-        əgər xal > rekord onda rekord = xal
+        əgər xal > rekord onda
+            rekord = xal
+            fayl_yaz(REKORD_FAYL, "${rekord}")
+        bitdi
         ilan = yeni
         yem_qoy()
     yoxsa

@@ -32,6 +32,36 @@ pr_növbə = 0
 əsas_yuva = -1                  # qabığın (ön planın) VM vəziyyətinin yuvası
 boş_yuvalar = []                # bitmiş proseslərin təkrar işlədiləcək yuvaları
 
+# Proqramların fayl funksiyaları SeaFS-ə gedir (VM-in fayl qarmaqları)
+funksiya proq_fayl_oxu(yol)
+    əgər deyil fs_var onda at "Disk yoxdur"
+    dəyişən i = sf_tap(yol, cari_qovluq)
+    əgər i <= 0 onda at "Fayl tapılmadı: " + yol
+    dəyişən nd = sf_inode_oxu(i)
+    əgər nd[İ_NÖV] != 1 onda at "Fayl deyil: " + yol
+    qaytar sf_fayl_mətni(nd)
+bitdi
+
+funksiya proq_fayl_yaz(yol, mətn)
+    əgər deyil fs_var onda at "Disk yoxdur"
+    dəyişən i = sf_tap(yol, cari_qovluq)
+    əgər i <= 0 onda i = sf_yarat(yol, cari_qovluq, 1)
+    əgər i <= 0 onda at "Fayl yaradıla bilmədi: " + yol
+    əgər sf_mətn_yaz(sf_inode_oxu(i), mətn) < 0 onda at "Fayl çox böyükdür: " + yol
+    qaytar doğru
+bitdi
+
+funksiya proq_fayl_var(yol)
+    əgər deyil fs_var onda qaytar yalan
+    qaytar sf_tap(yol, cari_qovluq) > 0
+bitdi
+
+funksiya proq_fs_qur()
+    vm_fs_oxu = proq_fayl_oxu
+    vm_fs_yaz = proq_fayl_yaz
+    vm_fs_var = proq_fayl_var
+bitdi
+
 # Cari VM vəziyyətini "əsas" yuvaya saxlayır
 funksiya əsas_saxla()
     əgər əsas_yuva < 0 onda əsas_yuva = vm_vəziyyət_al() yoxsa vm_vəziyyət_yaz(əsas_yuva)

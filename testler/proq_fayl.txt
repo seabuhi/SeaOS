@@ -1,0 +1,18 @@
+// Proqramdan SeaFS-ə fayl yazmaq və oxumaq
+<<esc>><<noenter>>
+<<gozle>>
+qeyd /fayl_sinaq.sea
+<<gozle>>
+fayl_yaz("/sənədlər/proqramdan.txt", "Bu mətni proqram özü diskə yazdı")
+çap et fayl_oxu("/sənədlər/proqramdan.txt")
+çap et fayl_var("/sənədlər/proqramdan.txt")
+çap et fayl_var("/yoxdur.txt")<<noenter>>
+<<c-r>><<noenter>>
+<<gozle>>
+<<gozle>>
+<<sekil:fq1>>
+<<c-w>><<noenter>>
+<<c-w>><<noenter>>
+oxu /sənədlər/proqramdan.txt
+<<gozle>>
+<<sekil:fq2>>
