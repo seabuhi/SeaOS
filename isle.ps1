@@ -56,6 +56,8 @@ $xususi = @{
     'home'=@('e0','47','e0','c7'); 'end'=@('e0','4f','e0','cf'); 'del'=@('e0','53','e0','d3')
     'pgup'=@('e0','49','e0','c9'); 'pgdn'=@('e0','51','e0','d1')
     'c-tab'=@('1d','0f','8f','9d')
+    'win'=@('e0','5b','e0','db')
+    'c-up'=@('1d','e0','48','e0','c8','9d')
 }
 function Duzen-Deyis { $script:duzenAz = -not $script:duzenAz; return @('1d','39','b9','9d') }
 

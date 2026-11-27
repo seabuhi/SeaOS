@@ -23,6 +23,7 @@ yüklə "qeyd"
 yüklə "seaicra"
 yüklə "proses"
 yüklə "proqramlar"
+yüklə "axtar"
 
 # ---------------- boot məlumatı (yükləyici 0x500-ə yazır) ----------------
 BM = 0x500
@@ -318,6 +319,11 @@ funksiya skan_simvol(s)
             ctrl = yalan
             qaytar 0
         bitdi
+        # Ctrl+↑ — fokusdakı pəncərəni böyüt / əvvəlki ölçüyə qaytar
+        əgər ctrl və s == 0x48 və qr_var onda
+            əgər fokus >= 0 onda pəncərə_böyüt(fokus)
+            qaytar 0
+        bitdi
         əgər s == 0x48 onda qaytar K_YUXARI
         əgər s == 0x50 onda qaytar K_AŞAĞI
         əgər s == 0x4B onda qaytar K_SOL
@@ -328,6 +334,7 @@ funksiya skan_simvol(s)
         əgər s == 0x49 onda qaytar K_SƏH_YUX
         əgər s == 0x51 onda qaytar K_SƏH_AŞ
         əgər s == 0x1C onda qaytar 10
+        əgər s == 0x5B və_ya s == 0x5C onda qaytar K_SUPER
         qaytar 0
     bitdi
     əgər s == 0x2A və_ya s == 0x36 onda

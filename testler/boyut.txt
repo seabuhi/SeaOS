@@ -1,0 +1,17 @@
+// Pəncərə böyütmə və terminalın məzmunu saxlaması
+əks bir
+əks iki
+əks üç
+<<c-up>><<noenter>>
+<<gozle>>
+<<sekil:by1>>
+kalkulyator
+<<gozle>>
+<<c-up>><<noenter>>
+<<gozle>>
+<<sekil:by2>>
+<<c-up>><<noenter>>
+<<c-w>><<noenter>>
+<<c-up>><<noenter>>
+<<gozle>>
+<<sekil:by3>>

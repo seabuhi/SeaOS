@@ -1,0 +1,297 @@
+# ===============================================================
+#  Axtar — sistem üzrə sürətli axtarış paneli
+#
+#  Win düyməsi və ya dokdakı böyüdücü ilə açılır. Yazdıqca
+#  proqramlar, qovluqlar və fayllar süzülür; oxlarla seçilir,
+#  Enter ilə açılır, Esc ilə bağlanır. Pəncərə deyil, hər şeyin
+#  üstündə çəkilən paneldir.
+# ===============================================================
+
+K_SUPER = 0x100B
+AXTAR_EN = 780
+AXTAR_SƏTİR = 58
+AXTAR_GİRİŞ = 72
+AXTAR_MAKS = 7
+
+axtar_açıq = yalan
+axtar_sorğu = ""
+axtar_seç = 0
+axtar_ad = []
+axtar_növ = []                   # 0 proqram, 1 fayl, 2 qovluq
+axtar_hədəf = []                 # proqramın nömrəsi və ya faylın yolu
+axtar_alt = []                   # sağdakı izah
+indeks_ad = []
+indeks_yol = []
+indeks_növ = []
+
+funksiya axtar_x() => __böl(qr_en - AXTAR_EN, 2)
+funksiya axtar_y() => __böl(qr_hünd, 6)
+
+# Mətni kod nöqtələrinə açır və kiçik hərfə çevirir (Azərbaycan hərfləri də)
+funksiya kodlar_kiçik(m)
+    dəyişən b = mətn_baytları(m)
+    dəyişən r = []
+    dəyişən i = 0
+    dəyişən n = uzunluq(b)
+    nə qədər ki i < n
+        dəyişən c = b[i]
+        əgər c >= 0xE0 və i + 2 < n onda
+            c = ((c & 0x0F) << 12) | ((b[i + 1] & 0x3F) << 6) | (b[i + 2] & 0x3F)
+            i += 3
+        yoxsa əgər c >= 0xC0 və i + 1 < n onda
+            c = ((c & 0x1F) << 6) | (b[i + 1] & 0x3F)
+            i += 2
+        yoxsa
+            i += 1
+        bitdi
+        əgər c >= 65 və c <= 90 onda c += 32
+        əgər c == 0x018F onda c = 0x0259          # Ə
+        əgər c == 0xD6 onda c = 0xF6              # Ö
+        əgər c == 0xDC onda c = 0xFC              # Ü
+        əgər c == 0xC7 onda c = 0xE7              # Ç
+        əgər c == 0x015E onda c = 0x015F          # Ş
+        əgər c == 0x011E onda c = 0x011F          # Ğ
+        əgər c == 0x0130 onda c = 105             # İ
+        r.əlavə_et(c)
+    bitdi
+    qaytar r
+bitdi
+
+# 2 — adın başlanğıcı uyğundur, 1 — içində var, 0 — yoxdur
+funksiya axtar_uyğun(ad, s)
+    əgər uzunluq(s) == 0 onda qaytar 2
+    dəyişən a = kodlar_kiçik(ad)
+    dəyişən na = uzunluq(a)
+    dəyişən ns = uzunluq(s)
+    əgər ns > na onda qaytar 0
+    dövr st = 0-dan na - ns-ə qədər
+        dəyişən hamısı_uyğun = doğru
+        dəyişən j = 0
+        nə qədər ki j < ns və hamısı_uyğun
+            əgər a[st + j] != s[j] onda hamısı_uyğun = yalan
+            j += 1
+        bitdi
+        əgər hamısı_uyğun onda
+            əgər st == 0 onda qaytar 2
+            # sözün başlanğıcı da yaxşı uyğunluqdur
+            dəyişən əvvəlki = a[st - 1]
+            əgər əvvəlki == 32 və_ya əvvəlki == 95 və_ya əvvəlki == 46 və_ya əvvəlki == 47 onda qaytar 2
+            qaytar 1
+        bitdi
+    bitdi
+    qaytar 0
+bitdi
+
+# Diskdəki fayl və qovluqları (iki səviyyə) yığır
+funksiya indeks_qur()
+    indeks_ad = []
+    indeks_yol = []
+    indeks_növ = []
+    əgər deyil fs_var onda qaytar boş
+    hər ad içində sf_qovluq_adları(sf_inode_oxu(1))
+        dəyişən yol = "/" + ad
+        dəyişən i = sf_tap(yol, 1)
+        əgər i > 0 onda
+            əgər sf_inode_oxu(i)[İ_NÖV] == 2 onda
+                indeks_ad.əlavə_et(ad)
+                indeks_yol.əlavə_et(yol)
+                indeks_növ.əlavə_et(2)
+                hər ad2 içində sf_qovluq_adları(sf_inode_oxu(i))
+                    dəyişən yol2 = yol + "/" + ad2
+                    dəyişən i2 = sf_tap(yol2, 1)
+                    əgər i2 > 0 onda
+                        indeks_ad.əlavə_et(ad2)
+                        indeks_yol.əlavə_et(yol2)
+                        əgər sf_inode_oxu(i2)[İ_NÖV] == 2 onda indeks_növ.əlavə_et(2) yoxsa indeks_növ.əlavə_et(1)
+                    bitdi
+                bitdi
+            yoxsa
+                indeks_ad.əlavə_et(ad)
+                indeks_yol.əlavə_et(yol)
+                indeks_növ.əlavə_et(1)
+            bitdi
+        bitdi
+    bitdi
+bitdi
+
+funksiya axtar_əlavə(ad, növ, hədəf, alt)
+    axtar_ad.əlavə_et(ad)
+    axtar_növ.əlavə_et(növ)
+    axtar_hədəf.əlavə_et(hədəf)
+    axtar_alt.əlavə_et(alt)
+bitdi
+
+funksiya axtar_süz()
+    axtar_ad = []
+    axtar_növ = []
+    axtar_hədəf = []
+    axtar_alt = []
+    dəyişən s = kodlar_kiçik(axtar_sorğu)
+    # iki keçid: əvvəl başlanğıcı uyğun olanlar, sonra içində olanlar
+    dövr keçid = 2-dən 1-ə qədər addım -1
+        dövr id = 0-dan APP_SAY - 1-ə qədər
+            əgər uzunluq(axtar_ad) < AXTAR_MAKS və axtar_uyğun(APP_ADLAR[id], s) == keçid onda axtar_əlavə(APP_ADLAR[id], 0, "${id}", "Proqram")
+        bitdi
+        əgər uzunluq(s) > 0 onda
+            dövr k = 0-dan uzunluq(indeks_ad) - 1-ə qədər
+                əgər uzunluq(axtar_ad) < AXTAR_MAKS və axtar_uyğun(indeks_ad[k], s) == keçid onda
+                    dəyişən alt = "Fayl"
+                    əgər indeks_növ[k] == 2 onda alt = "Qovluq"
+                    axtar_əlavə(indeks_ad[k], indeks_növ[k], indeks_yol[k], indeks_yol[k])
+                bitdi
+            bitdi
+        bitdi
+        əgər uzunluq(s) == 0 onda dayan
+    bitdi
+    əgər axtar_seç >= uzunluq(axtar_ad) onda axtar_seç = uzunluq(axtar_ad) - 1
+    əgər axtar_seç < 0 onda axtar_seç = 0
+bitdi
+
+funksiya axtar_aç()
+    menyu_açıq = yalan
+    axtar_açıq = doğru
+    axtar_sorğu = ""
+    axtar_seç = 0
+    indeks_qur()
+    axtar_süz()
+    ekran_yenilə()
+bitdi
+
+funksiya axtar_bağla()
+    axtar_açıq = yalan
+    ekran_yenilə()
+bitdi
+
+funksiya axtar_hünd()
+    dəyişən n = uzunluq(axtar_ad)
+    əgər n == 0 onda n = 1
+    qaytar AXTAR_GİRİŞ + 1 + n * AXTAR_SƏTİR + 20 + AA_HÜND + 16
+bitdi
+
+# Böyüdücü şüşə nişanı
+funksiya böyüdücü_çək(x, y, s, rəng)
+    dəyişən r = __böl(s * 36, 100)
+    dəyişən cx = x + r + 1
+    dəyişən cy = y + r + 1
+    qr_dairə(cx, cy, r, rəng)
+    qr_dairə(cx, cy, r - __böl(s, 9) - 1, R_MENYU)
+    dəyişən q = __böl(s, 10) + 1
+    dəyişən k = __böl(r * 7, 10)
+    dövr t = 0-dan __böl(s * 30, 100)-ə qədər
+        qr_yumru(cx + k + t - __böl(q, 2), cy + k + t - __böl(q, 2), q + 1, q + 1, __böl(q, 2), rəng, 255)
+    bitdi
+bitdi
+
+funksiya kiçik_nişan(növ, hədəf, x, y)
+    əgər növ == 0 onda
+        ikon_çək(ədəd(hədəf), x, y, 38)
+    yoxsa əgər növ == 2 onda
+        qr_yumru(x + 3, y + 8, 14, 8, 3, 0xFDE68A, 255)
+        qr_yumru(x + 3, y + 11, 32, 22, 4, 0xFBBF24, 255)
+    yoxsa
+        qr_yumru(x + 7, y + 3, 24, 32, 4, 0xE2E8F0, 255)
+        dövr t = 0-dan 3-ə qədər
+            qr_doldur(x + 12, y + 11 + t * 5, 14 - (t & 1) * 5, 2, 0x94A3B8)
+        bitdi
+    bitdi
+bitdi
+
+funksiya axtar_çək()
+    əgər deyil axtar_açıq onda qaytar boş
+    dəyişən x = axtar_x()
+    dəyişən y = axtar_y()
+    dəyişən h = axtar_hünd()
+    # arxa fon bir az qaralır — diqqət panelə yönəlsin
+    qr_doldur_alfa(0, 0, qr_en, qr_hünd, 0x000000, 90)
+    qr_kölgə(x, y, AXTAR_EN, h, 22, 8)
+    qr_yumru(x, y, AXTAR_EN, h, 22, R_MENYU, 248)
+    qr_yumru_çərçivə(x, y, AXTAR_EN, h, 22, R_KƏNAR_İŞIQ, 200)
+    böyüdücü_çək(x + 26, y + __böl(AXTAR_GİRİŞ - 28, 2), 28, R_MƏTN_SÖNÜK)
+    dəyişən ty = y + __böl(AXTAR_GİRİŞ - 28, 2) - 2
+    əgər axtar_sorğu == "" onda
+        qr_yazı(x + 70, ty, "Proqram, fayl və ya qovluq axtarın", 26, 0x5B6678)
+        qr_doldur(x + 70, ty + 2, 2, 30, R_AKSENT)
+    yoxsa
+        qr_yazı(x + 70, ty, axtar_sorğu, 26, R_MƏTN)
+        qr_doldur(x + 72 + qr_yazı_eni(axtar_sorğu, 26), ty + 2, 2, 30, R_AKSENT)
+    bitdi
+    qr_doldur_alfa(x + 16, y + AXTAR_GİRİŞ, AXTAR_EN - 32, 1, 0xFFFFFF, 30)
+    dəyişən ry = y + AXTAR_GİRİŞ + 10
+    əgər uzunluq(axtar_ad) == 0 onda
+        qr_mətn_aa(x + 30, ry + 14, "Heç nə tapılmadı", R_MƏTN_SÖNÜK, -1)
+    bitdi
+    dövr k = 0-dan uzunluq(axtar_ad) - 1-ə qədər
+        dəyişən sy = ry + k * AXTAR_SƏTİR
+        əgər k == axtar_seç onda
+            qr_yumru(x + 12, sy, AXTAR_EN - 24, AXTAR_SƏTİR - 4, 12, R_AKSENT, 70)
+            qr_yumru_çərçivə(x + 12, sy, AXTAR_EN - 24, AXTAR_SƏTİR - 4, 12, R_AKSENT, 140)
+        bitdi
+        kiçik_nişan(axtar_növ[k], axtar_hədəf[k], x + 26, sy + __böl(AXTAR_SƏTİR - 4 - 38, 2))
+        qr_mətn_aa(x + 80, sy + __böl(AXTAR_SƏTİR - 4 - AA_HÜND, 2), axtar_ad[k], R_MƏTN, -1)
+        dəyişən alt = qısalt(axtar_alt[k], 30)
+        qr_mətn_aa(x + AXTAR_EN - 30 - qr_mətn_eni_aa(alt), sy + __böl(AXTAR_SƏTİR - 4 - AA_HÜND, 2), alt, R_MƏTN_SÖNÜK, -1)
+    bitdi
+    qr_mətn_aa(x + 26, y + h - AA_HÜND - 14, "Oxlar: seç  ·  Enter: aç  ·  Esc: bağla", 0x5B6678, -1)
+bitdi
+
+funksiya axtar_işə_sal(k)
+    əgər k < 0 və_ya k >= uzunluq(axtar_ad) onda qaytar boş
+    dəyişən növ = axtar_növ[k]
+    dəyişən hədəf = axtar_hədəf[k]
+    axtar_açıq = yalan
+    əgər növ == 0 onda
+        app_aç(ədəd(hədəf))
+    yoxsa əgər növ == 2 onda
+        dəyişən f = fm_aç_pəncərə()
+        əgər f >= 0 onda
+            eqoy(f, 0, sf_tap(hədəf, 1))
+            eqoy(f, 1, 0)
+            ekran_yenilə()
+        bitdi
+    yoxsa
+        red_aç(hədəf)
+    bitdi
+bitdi
+
+funksiya axtar_klaviş(c)
+    əgər c == 27 və_ya c == K_SUPER onda
+        axtar_bağla()
+    yoxsa əgər c == 10 onda
+        axtar_işə_sal(axtar_seç)
+    yoxsa əgər c == K_AŞAĞI onda
+        əgər axtar_seç < uzunluq(axtar_ad) - 1 onda axtar_seç += 1
+        ekran_yenilə()
+    yoxsa əgər c == K_YUXARI onda
+        əgər axtar_seç > 0 onda axtar_seç -= 1
+        ekran_yenilə()
+    yoxsa əgər c == 8 onda
+        əgər uzunluq(axtar_sorğu) > 0 onda
+            axtar_sorğu = axtar_sorğu.kəs(0, uzunluq(axtar_sorğu) - 1)
+            axtar_seç = 0
+            axtar_süz()
+            ekran_yenilə()
+        bitdi
+    yoxsa əgər c >= 32 və c < 0x1000 onda
+        əgər uzunluq(axtar_sorğu) < 40 onda
+            axtar_sorğu += simvol(c)
+            axtar_seç = 0
+            axtar_süz()
+            ekran_yenilə()
+        bitdi
+    bitdi
+bitdi
+
+# Panel açıqdırsa klik onu idarə edir: sətirə klik açır, kənara klik bağlayır
+funksiya axtar_klik(x, y)
+    dəyişən ax = axtar_x()
+    dəyişən ay = axtar_y()
+    əgər deyil sahədədir(x, y, ax, ay, AXTAR_EN, axtar_hünd()) onda
+        axtar_bağla()
+        qaytar boş
+    bitdi
+    dəyişən ry = ay + AXTAR_GİRİŞ + 10
+    əgər y >= ry onda
+        dəyişən k = __böl(y - ry, AXTAR_SƏTİR)
+        əgər k < uzunluq(axtar_ad) onda axtar_işə_sal(k)
+    bitdi
+bitdi

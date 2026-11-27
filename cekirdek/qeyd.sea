@@ -90,6 +90,14 @@ funksiya red_sea_mi(ad) => ad.bitir(".sea")
 # ===============================================================
 funksiya klaviş_ötür(c)
     əgər deyil qr_var onda qaytar yalan
+    əgər axtar_açıq onda
+        axtar_klaviş(c)
+        qaytar doğru
+    bitdi
+    əgər c == K_SUPER onda
+        axtar_aç()
+        qaytar doğru
+    bitdi
     əgər fokus < 0 və_ya fokus >= pən_say onda qaytar yalan
     əgər deyil pəncərə_görünür(fokus) onda qaytar yalan
     dəyişən n = pnöv(fokus)

@@ -8,20 +8,6 @@
 
 RƏQ = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]
 
-# Dinamik (qutulu) ədədi xam tipli ədədə çevirir: yaddaşa yazıb geri oxuyur.
-# __böl / __qalıq xam ədəd gözləyir.
-XAM_YER = 0x507F00
-funksiya xam(v)
-    __yaz64(XAM_YER, v)
-    qaytar __oxu64(XAM_YER)
-bitdi
-
-funksiya mütləq(v)
-    dəyişən x = xam(v)
-    əgər x < 0 onda qaytar 0 - x
-    qaytar x
-bitdi
-
 # Verilən növdə canlı pəncərə varsa onu qaytarır
 funksiya növ_pəncərəsi(növ)
     dövr i = 0-dan pən_say - 1-ə qədər
@@ -48,7 +34,7 @@ bitdi
 # Pəncərənin yalnız öz sahəsini arxa buferdə çəkib ekrana köçürür
 funksiya pəncərə_hamar_yenilə(i)
     əgər deyil pəncərə_görünür(i) onda qaytar boş
-    əgər menyu_açıq və_ya üstü_örtülüdür(i) onda qaytar boş
+    əgər menyu_açıq və_ya axtar_açıq və_ya üstü_örtülüdür(i) onda qaytar boş
     sıçan_sil()
     sıçan_kilid = doğru
     qr_arxaya()
@@ -476,8 +462,7 @@ funksiya mon_ölç()
     mon_son_boş = mon_boş_mk
 bitdi
 
-funksiya mon_vaxt(san_g)
-    dəyişən san = xam(san_g)
+funksiya mon_vaxt(san)
     dəyişən s = __qalıq(san, 60)
     dəyişən d = __qalıq(__böl(san, 60), 60)
     dəyişən st = __böl(san, 3600)
@@ -510,7 +495,7 @@ funksiya mon_çək(i)
     bitdi
     dəyişən sw = __böl(en - 16, MON_N)
     dövr k = 0-dan MON_N - 1-ə qədər
-        dəyişən v = xam(mon_tarix[__qalıq(mon_yer + k, MON_N)])
+        dəyişən v = mon_tarix[__qalıq(mon_yer + k, MON_N)]
         dəyişən h = __böl((gh - 16) * v, 100)
         əgər h < 2 onda h = 2
         dəyişən bx = x + 8 + k * sw

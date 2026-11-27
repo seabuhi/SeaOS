@@ -66,6 +66,10 @@ DİVAR_KEŞ = 0x10000000
 KONS_KƏNAR = 20
 
 PƏN_BAZA = 0x450000
+PƏN_GEO = 0x450400               # böyüdülməmişdən əvvəlki yer: x, y, en, hünd (32 bayt)
+PƏN_BÖYÜK = 0x450600             # 1 — pəncərə böyüdülüb
+PƏN_MİN_EN = 360
+PƏN_MİN_HÜND = 240
 
 # ---------------- xüsusi düymələrin kodları ----------------
 K_YUXARI = 0x1001
@@ -115,8 +119,6 @@ kons_sətir_say = 0
 kons_sütun = 0
 kons_sətir = 0
 kons_rəng = R_MƏTN
-kons_kod = []
-kons_rəngi = []
 
 funksiya menyu_qur()
     menyu_adlar = ["Fayllar", "Qeyd — redaktor", "Kalkulyator", "Sistem monitoru", "Ayarlar", "Saat", "Kömək", "Haqqında", "Ekranı təmizlə"]
@@ -151,6 +153,7 @@ funksiya pəncərə_yarat(növ, başlıq, x, y, en, hünd, mətn)
             pqoy(j, 6, 0)
             pən_z += 1
             pqoy(j, 7, pən_z)
+            __yaz64(PƏN_BÖYÜK + j * 8, 0)
             p_başlıq[j] = başlıq
             p_mətn[j] = mətn
             fokus = j
@@ -168,11 +171,44 @@ funksiya pəncərə_yarat(növ, başlıq, x, y, en, hünd, mətn)
     pqoy(i, 6, 0)
     pən_z += 1
     pqoy(i, 7, pən_z)
+    __yaz64(PƏN_BÖYÜK + i * 8, 0)
     p_başlıq.əlavə_et(başlıq)
     p_mətn.əlavə_et(mətn)
     pən_say += 1
     fokus = i
     qaytar i
+bitdi
+
+funksiya pəncərə_böyükdür(i) => __oxu64(PƏN_BÖYÜK + i * 8) == 1
+
+# Prosesin kətanı sabit ölçülüdür — onun pəncərəsi böyüdülmür və dartılmır
+funksiya ölçü_dəyişir(i) => pnöv(i) != 5
+
+funksiya pəncərə_ölçü_qoy(i, x, y, en, hünd)
+    pqoy(i, 0, x)
+    pqoy(i, 1, y)
+    pqoy(i, 2, en)
+    pqoy(i, 3, hünd)
+    əgər i == 0 onda kons_ölçü_yenilə()
+bitdi
+
+# Böyüt / əvvəlki ölçüyə qaytar
+funksiya pəncərə_böyüt(i)
+    əgər deyil ölçü_dəyişir(i) onda qaytar boş
+    dəyişən g = PƏN_GEO + i * 32
+    əgər pəncərə_böyükdür(i) onda
+        __yaz64(PƏN_BÖYÜK + i * 8, 0)
+        pəncərə_ölçü_qoy(i, __oxu64(g), __oxu64(g + 8), __oxu64(g + 16), __oxu64(g + 24))
+    yoxsa
+        __yaz64(g, px(i))
+        __yaz64(g + 8, py(i))
+        __yaz64(g + 16, pen(i))
+        __yaz64(g + 24, ph(i))
+        __yaz64(PƏN_BÖYÜK + i * 8, 1)
+        pəncərə_ölçü_qoy(i, 10, 10, qr_en - 20, dok_y() - 24)
+    bitdi
+    pəncərə_qaldır(i)
+    ekran_yenilə()
 bitdi
 
 funksiya pəncərə_qaldır(i)
@@ -532,7 +568,9 @@ funksiya masaüstü_klik(x, y)
 bitdi
 
 # Dokda sancılmış proqram düymələrinin başlanğıcı
-funksiya dok_app_x() => dok_x + 12 + BAŞLAT_EN + 14
+AXTAR_DÜYMƏ = 40
+funksiya axtar_düymə_x() => dok_x + 12 + BAŞLAT_EN + 8
+funksiya dok_app_x() => dok_x + 12 + BAŞLAT_EN + 14 + AXTAR_DÜYMƏ + 6
 funksiya dok_pən_x() => dok_app_x() + DOK_APP_SAY * DOK_İKON_ARA + 10
 
 # ---------------- dok ----------------
@@ -541,7 +579,7 @@ funksiya dok_hesabla()
     dövr i = 0-dan pən_say - 1-ə qədər
         əgər pcanlı(i) == 1 onda say += 1
     bitdi
-    dok_en = BAŞLAT_EN + 26 + DOK_APP_SAY * DOK_İKON_ARA + 10 + say * (DOK_DÜYMƏ_EN + 10) + 370
+    dok_en = BAŞLAT_EN + 26 + AXTAR_DÜYMƏ + 6 + DOK_APP_SAY * DOK_İKON_ARA + 10 + say * (DOK_DÜYMƏ_EN + 10) + 370
     əgər dok_en > qr_en - 2 * DOK_KƏNAR onda dok_en = qr_en - 2 * DOK_KƏNAR
     dok_x = __böl(qr_en - dok_en, 2)
 bitdi
@@ -574,6 +612,11 @@ funksiya tapaq_çək()
     əgər menyu_açıq onda ba = 255
     qr_yumru(bx, y + 10, BAŞLAT_EN, DOK_HÜND - 20, 10, R_AKSENT, ba)
     qr_mətn_aa(bx + 22, y + 10 + __böl(DOK_HÜND - 20 - AA_HÜND, 2), "Başlat", 0xFFFFFF, -1)
+    dəyişən ax = axtar_düymə_x()
+    dəyişən aa = 14
+    əgər axtar_açıq onda aa = 60
+    qr_yumru(ax, y + 10, AXTAR_DÜYMƏ, DOK_HÜND - 20, 10, 0xFFFFFF, aa)
+    böyüdücü_çək(ax + 10, y + 17, 20, R_MƏTN)
     dövr a = 0-dan DOK_APP_SAY - 1-ə qədər
         ikon_çək(DOK_APPLAR[a], dok_app_x() + a * DOK_İKON_ARA, y + __böl(DOK_HÜND - DOK_İKON, 2), DOK_İKON)
     bitdi
@@ -622,6 +665,7 @@ bitdi
 
 # Saniyədə bir: dokun hamısı yenidən çəkilir (artefakt qalmasın deyə)
 funksiya saat_yenilə()
+    əgər axtar_açıq onda qaytar boş
     sıçan_sil()
     sıçan_kilid = doğru
     qr_arxaya()
@@ -679,13 +723,22 @@ funksiya çərçivə_çək(i)
     dəyişən d = 14
     dəyişən dy = y + __böl(BAŞLIQ_HÜND - d, 2)
     dəyişən dx = x + en - 56
+    əgər ölçü_dəyişir(i) onda qr_yumru(dx - 24, dy, d, d, 7, R_YAŞIL, 235)
     qr_yumru(dx, dy, d, d, 7, R_SARI, 235)
     qr_yumru(dx + 24, dy, d, d, 7, R_QIRMIZI, 235)
+    # sağ-alt küncdə ölçü tutacağı
+    əgər seçili və ölçü_dəyişir(i) və deyil pəncərə_böyükdür(i) onda
+        dövr t = 0-dan 2-yə qədər
+            dövr u = 0-dan t-yə qədər
+                qr_doldur_alfa(x + en - 9 - u * 5, y + hünd - 9 - (t - u) * 5, 2, 2, 0xFFFFFF, 90)
+            bitdi
+        bitdi
+    bitdi
 bitdi
 
 # ---------------- məzmun ----------------
 funksiya içəri_təmizlə(i)
-    qr_yumru(px(i) + 1, py(i) + BAŞLIQ_HÜND, pen(i) - 2, ph(i) - BAŞLIQ_HÜND - 1, KÜNC, R_PƏNCƏRƏ, 246)
+    qr_yumru(px(i) + 1, py(i) + BAŞLIQ_HÜND, pen(i) - 2, ph(i) - BAŞLIQ_HÜND - 1, KÜNC, R_PƏNCƏRƏ, 255)
 bitdi
 
 funksiya mətn_məzmun_çək(i)
@@ -758,6 +811,7 @@ funksiya ekran_yenilə()
     pəncərələri_çək()
     tapaq_çək()
     menyu_çək()
+    axtar_çək()
     qr_önə(0, qr_hünd)
     sıçan_kilid = yalan
     sıçan_çək()
@@ -782,15 +836,61 @@ funksiya kons_ölçü_yenilə()
     bitdi
 bitdi
 
+# Konsolun xanaları xam yaddaşdadır (hər xana: kod 4 bayt, rəng 4 bayt)
+KONS_KOD = 0x5A0000
+KONS_RƏNG = 0x5C0000
+KONS_K_KOD = 0x5E0000            # ölçü dəyişəndə köhnə məzmunun surəti
+KONS_K_RƏNG = 0x600000
+KONS_MAKS = 32768
+
+funksiya kk(i) => __oxu32(KONS_KOD + i * 4)
+funksiya kr(i) => __oxu32(KONS_RƏNG + i * 4)
+
+funksiya kkqoy(i, v)
+    __yaz32(KONS_KOD + i * 4, v)
+bitdi
+
+funksiya krqoy(i, v)
+    __yaz32(KONS_RƏNG + i * 4, v)
+bitdi
+
+köhnə_sütun_say = 0
+köhnə_sətir_say = 0
+
 funksiya kons_bufer_qur()
-    kons_kod = []
-    kons_rəngi = []
-    dövr i = 0-dan kons_sütun_say * kons_sətir_say - 1-ə qədər
-        kons_kod.əlavə_et(32)
-        kons_rəngi.əlavə_et(R_MƏTN)
+    əgər kons_sütun_say * kons_sətir_say > KONS_MAKS onda kons_sətir_say = __böl(KONS_MAKS, kons_sütun_say)
+    dəyişən k_süt = köhnə_sütun_say
+    dəyişən k_sət = köhnə_sətir_say
+    dövr i = 0-dan k_süt * k_sət - 1-ə qədər
+        __yaz32(KONS_K_KOD + i * 4, kk(i))
+        __yaz32(KONS_K_RƏNG + i * 4, kr(i))
     bitdi
-    kons_sütun = 0
-    kons_sətir = 0
+    dövr i = 0-dan kons_sütun_say * kons_sətir_say - 1-ə qədər
+        kkqoy(i, 32)
+        krqoy(i, R_MƏTN)
+    bitdi
+    köhnə_sütun_say = kons_sütun_say
+    köhnə_sətir_say = kons_sətir_say
+    əgər k_sət == 0 onda
+        kons_sütun = 0
+        kons_sətir = 0
+        qaytar boş
+    bitdi
+    # köhnə məzmun köçürülür: sığmırsa ən son sətirlər saxlanır
+    dəyişən dolu = kons_sətir + 1
+    əgər dolu > k_sət onda dolu = k_sət
+    dəyişən sürüş = 0
+    əgər dolu > kons_sətir_say onda sürüş = dolu - kons_sətir_say
+    dəyişən en = k_süt
+    əgər en > kons_sütun_say onda en = kons_sütun_say
+    dövr r = sürüş-dən dolu - 1-ə qədər
+        dövr c = 0-dan en - 1-ə qədər
+            kkqoy((r - sürüş) * kons_sütun_say + c, __oxu32(KONS_K_KOD + (r * k_süt + c) * 4))
+            krqoy((r - sürüş) * kons_sütun_say + c, __oxu32(KONS_K_RƏNG + (r * k_süt + c) * 4))
+        bitdi
+    bitdi
+    kons_sətir = dolu - 1 - sürüş
+    əgər kons_sütun >= kons_sütun_say onda kons_sütun = kons_sütun_say - 1
 bitdi
 
 funksiya kons_görünür() => pən_say > 0 və pəncərə_görünür(0)
@@ -812,7 +912,7 @@ bitdi
 funksiya kons_xana_çək(sütun, sətir)
     əgər deyil kons_sətir_görünür(sətir) onda qaytar boş
     dəyişən i = sətir * kons_sütun_say + sütun
-    qr_hərf_aa(kons_x + sütun * AA_EN, kons_y + sətir * AA_HÜND, kons_kod[i], kons_rəngi[i], R_PƏNCƏRƏ)
+    qr_hərf_aa(kons_x + sütun * AA_EN, kons_y + sətir * AA_HÜND, kk(i), kr(i), R_PƏNCƏRƏ)
 bitdi
 
 funksiya kons_yenidən_çək()
@@ -822,7 +922,7 @@ funksiya kons_yenidən_çək()
     dövr s = 0-dan kons_sətir_say - 1-ə qədər
         dövr c = 0-dan kons_sütun_say - 1-ə qədər
             dəyişən i = s * kons_sütun_say + c
-            əgər kons_kod[i] != 32 onda kons_xana_çək(c, s)
+            əgər kk(i) != 32 onda kons_xana_çək(c, s)
         bitdi
     bitdi
     kons_kursor(doğru)
@@ -831,8 +931,8 @@ bitdi
 
 funksiya kons_təmizlə()
     dövr i = 0-dan kons_sütun_say * kons_sətir_say - 1-ə qədər
-        kons_kod[i] = 32
-        kons_rəngi[i] = R_MƏTN
+        kkqoy(i, 32)
+        krqoy(i, R_MƏTN)
     bitdi
     kons_sütun = 0
     kons_sətir = 0
@@ -841,12 +941,12 @@ bitdi
 
 funksiya kons_sürüşdür()
     dövr i = 0-dan (kons_sətir_say - 1) * kons_sütun_say - 1-ə qədər
-        kons_kod[i] = kons_kod[i + kons_sütun_say]
-        kons_rəngi[i] = kons_rəngi[i + kons_sütun_say]
+        kkqoy(i, kk(i + kons_sütun_say))
+        krqoy(i, kr(i + kons_sütun_say))
     bitdi
     dövr i = (kons_sətir_say - 1) * kons_sütun_say-dan kons_sətir_say * kons_sütun_say - 1-ə qədər
-        kons_kod[i] = 32
-        kons_rəngi[i] = R_MƏTN
+        kkqoy(i, 32)
+        krqoy(i, R_MƏTN)
     bitdi
     əgər kons_görünür() və deyil üstü_örtülüdür(0) onda
         dəyişən h = kons_sətir_say * AA_HÜND
@@ -876,7 +976,7 @@ funksiya kons_simvol(kod)
     yoxsa əgər kod == 8 onda
         əgər kons_sütun > 0 onda
             kons_sütun -= 1
-            kons_kod[kons_sətir * kons_sütun_say + kons_sütun] = 32
+            kkqoy(kons_sətir * kons_sütun_say + kons_sütun, 32)
             əgər kons_sətir_görünür(kons_sətir) onda
                 qr_doldur(kons_x + kons_sütun * AA_EN, kons_y + kons_sətir * AA_HÜND, AA_EN, AA_HÜND, R_PƏNCƏRƏ)
             bitdi
@@ -885,8 +985,8 @@ funksiya kons_simvol(kod)
         kons_sütun += 4 - __qalıq(kons_sütun, 4)
     yoxsa
         dəyişən i = kons_sətir * kons_sütun_say + kons_sütun
-        kons_kod[i] = kod
-        kons_rəngi[i] = kons_rəng
+        kkqoy(i, kod)
+        krqoy(i, kons_rəng)
         kons_xana_çək(kons_sütun, kons_sətir)
         kons_sütun += 1
     bitdi
@@ -941,6 +1041,9 @@ bitdi
 #  Siçanla idarə
 # ===============================================================
 sürükləmə = yalan
+ölçü_dartma = yalan
+başlıq_son_pən = -1
+başlıq_son_klik = 0
 sürük_pən = -1
 sürük_dx = 0
 sürük_dy = 0
@@ -961,10 +1064,18 @@ bitdi
 
 funksiya klik_başla(x, y)
     dəyişən dy = dok_y()
+    əgər axtar_açıq və deyil sahədədir(x, y, axtar_düymə_x(), dy + 10, AXTAR_DÜYMƏ, DOK_HÜND - 20) onda
+        axtar_klik(x, y)
+        qaytar boş
+    bitdi
     əgər y >= dy və y < dy + DOK_HÜND və x >= dok_x və x < dok_x + dok_en onda
         əgər sahədədir(x, y, dok_x + 12, dy + 10, BAŞLAT_EN, DOK_HÜND - 20) onda
             menyu_açıq = deyil menyu_açıq
             ekran_yenilə()
+            qaytar boş
+        bitdi
+        əgər sahədədir(x, y, axtar_düymə_x(), dy + 10, AXTAR_DÜYMƏ, DOK_HÜND - 20) onda
+            əgər axtar_açıq onda axtar_bağla() yoxsa axtar_aç()
             qaytar boş
         bitdi
         əgər sahədədir(x, y, düzən_x(), dy + 10, 56, DOK_HÜND - 20) onda
@@ -1017,6 +1128,17 @@ funksiya klik_başla(x, y)
     dəyişən d = 14
     dəyişən byx = px(n) + pen(n) - 56
     dəyişən byy = py(n) + __böl(BAŞLIQ_HÜND - d, 2)
+    əgər ölçü_dəyişir(n) və sahədədir(x, y, byx - 29, byy - 7, d + 10, d + 14) onda
+        pəncərə_böyüt(n)
+        qaytar boş
+    bitdi
+    əgər ölçü_dəyişir(n) və deyil pəncərə_böyükdür(n) və x >= px(n) + pen(n) - 20 və y >= py(n) + ph(n) - 20 onda
+        ölçü_dartma = doğru
+        sürük_pən = n
+        sürük_dx = px(n) + pen(n) - x
+        sürük_dy = py(n) + ph(n) - y
+        qaytar boş
+    bitdi
     əgər sahədədir(x, y, byx - 5, byy - 7, d + 10, d + 14) onda
         pəncərə_gizlət_i(n)
         ekran_yenilə()
@@ -1027,7 +1149,16 @@ funksiya klik_başla(x, y)
         ekran_yenilə()
         qaytar boş
     bitdi
-    əgər sahədədir(x, y, px(n), py(n), pen(n) - 60, BAŞLIQ_HÜND) onda
+    əgər sahədədir(x, y, px(n), py(n), pen(n) - 90, BAŞLIQ_HÜND) onda
+        dəyişən t = tiklər()
+        əgər başlıq_son_pən == n və t - başlıq_son_klik < 45 onda
+            başlıq_son_pən = -1
+            pəncərə_böyüt(n)
+            qaytar boş
+        bitdi
+        başlıq_son_pən = n
+        başlıq_son_klik = t
+        əgər pəncərə_böyükdür(n) onda qaytar boş
         sürükləmə = doğru
         sürük_pən = n
         sürük_dx = x - px(n)
@@ -1039,10 +1170,24 @@ bitdi
 
 funksiya klik_bitir(x, y)
     sürükləmə = yalan
+    ölçü_dartma = yalan
     sürük_pən = -1
 bitdi
 
 funksiya sürüklə(x, y)
+    əgər ölçü_dartma və sürük_pən >= 0 onda
+        dəyişən m = sürük_pən
+        dəyişən yen = x + sürük_dx - px(m)
+        dəyişən yh = y + sürük_dy - py(m)
+        əgər yen < PƏN_MİN_EN onda yen = PƏN_MİN_EN
+        əgər yh < PƏN_MİN_HÜND onda yh = PƏN_MİN_HÜND
+        əgər px(m) + yen > qr_en onda yen = qr_en - px(m)
+        əgər py(m) + yh > dok_y() - 8 onda yh = dok_y() - 8 - py(m)
+        əgər yen == pen(m) və yh == ph(m) onda qaytar boş
+        pəncərə_ölçü_qoy(m, px(m), py(m), yen, yh)
+        ekran_yenilə()
+        qaytar boş
+    bitdi
     əgər deyil sürükləmə və_ya sürük_pən < 0 onda qaytar boş
     dəyişən n = sürük_pən
     dəyişən yeni_x = x - sürük_dx
