@@ -13,14 +13,55 @@ kökündən işlədirəm.
 Lisenziya: [LICENSE](LICENSE), bütün hüquqlar qorunur. Şriftlər Geist və Geist Mono-dur,
 onlar SIL OFL 1.1 ilədir ([sriftler/OFL.txt](sriftler/OFL.txt)).
 
-![SeaOS masaüstü](masaustu.png)
+![Kilid ekranı](kilid.png)
 
 ## Nə var
 
-Açılanda masaüstü ekranın öz ölçüsündə gəlir (1920×1200-ə qədər): solda proqramların
-nişanları, aşağıda dok, ortada qabıq. Nişana iki dəfə bas, proqram açılacaq. Fayl sistemi də
-hazırdır: ilk açılışda sistem diski özü qurur, `sənədlər`, `proqramlar` və `nümunələr`
-qovluqlarını yaradır. Heç nəyi formatlamaq lazım deyil.
+Sistem kilid ekranı ilə açılır: böyük saat, həftənin günü və tarix. İstənilən düymə və ya
+klik onu açır. Sonra masaüstü ekranın öz ölçüsündə gəlir (1920×1200-ə qədər): solda
+proqramların nişanları, aşağıda dok, ortada qabıq. Nişana iki dəfə bas, proqram açılacaq.
+Fayl sistemi də hazırdır: ilk açılışda sistem diski özü qurur, `sənədlər`, `proqramlar` və
+`nümunələr` qovluqlarını yaradır. Heç nəyi formatlamaq lazım deyil.
+
+![SeaOS masaüstü](masaustu.png)
+
+Ekran ikiqat buferlidir: hər şey əvvəlcə yaddaşdakı arxa buferə çəkilir, sonra bir dəfəyə
+ekrana köçürülür. Pəncərəni sürüşdürəndə titrəmə, yarımçıq kadr olmur. Saniyədə bir dəfə
+yenilənən hissələr (dokdakı saat, monitor) yalnız öz sahəsini köçürür.
+
+![Axtar](axtar.png)
+
+**Axtar.** Win düyməsi (və ya dokdakı böyüdücü) axtarış panelini açır. Yazdıqca proqramlar,
+qovluqlar və fayllar süzülür, əvvəl adı yazdığınla başlayanlar gəlir. Oxlarla seçirsən,
+Enter açır: proqram işə düşür, qovluq Fayllar-da, fayl Qeyd-də açılır. Kiçik-böyük hərf
+fərqi yoxdur, Azərbaycan hərfləri də daxil.
+
+![Başlat menyusu](menyu.png)
+
+**Başlat.** Proqramların şəbəkəsi, yuxarıda axtarış sətri, aşağıda kilidləmək, yenidən
+başlatmaq və söndürmək. Menyu açıqkən yazmağa başlasan, birbaşa axtarışa keçir. Söndür
+düyməsi virtual maşının enerjisini ACPI portu ilə həqiqətən kəsir.
+
+**Pəncərələr.** Hər pəncərədə üç düymə var: böyüt, gizlət, bağla. Başlığa iki dəfə klik və ya
+`Ctrl+↑` də böyüdür. Sağ-alt küncdən dartıb ölçünü dəyişmək olur. Terminalın ölçüsü dəyişəndə
+içindəki mətn itmir. Sağ yuxarıda bildirişlər çıxır (proses bitəndə, ayar dəyişəndə) və beş
+saniyədən sonra özü yox olur.
+
+![Kalkulyator və Sistem monitoru](proqramlar.png)
+
+**Kalkulyator.** Klaviatura və siçanla işləyir. Hesabı üzən nöqtə ilə yox, 10000-ə vurulmuş
+tam ədədlərlə aparır, ona görə `0,1 + 0,2` həqiqətən `0,3` verir. Böyük ədədləri `1 234 567`
+kimi qruplayır, sıfıra bölməyə "olmaz" deyir.
+
+**Sistem monitoru.** Prosessor yükünü son 60 saniyə üçün qrafiklə göstərir. Yükü belə
+ölçürəm: sistem boş qalanda `hlt` ilə yatır, yatdığı vaxtı TSC ilə toplayıram, saniyədə bir
+dəfə "məşğul" payını hesablayıram. Yanında işləmə vaxtı, yaddaş, disk, ekran və işləyən
+proseslərin siyahısı.
+
+![Ayarlar](ayarlar.png)
+
+**Ayarlar.** Altı divar kağızı (Gecə, Okean, Gün batımı, Meşə, Bənövşəyi, Qrafit) və altı
+aksent rəngi. Seçim `/sistem/ayarlar.txt`-yə yazılır və növbəti açılışda geri gəlir.
 
 ![Eyni anda işləyən proseslər](prosesler.png)
 
@@ -113,11 +154,11 @@ Mühit dəyişənləri: `SEA_QRAFIKA=0` mətn rejimi üçün yığır, `SEA_CEKI
 ## Qabığın əmrləri
 
 ```
-Sistem:   kömək, haqqında, saat, yaddaş, disk, rəng <0-15>, yenidən, söndür, təmizlə
-Pəncərə:  menyu, pəncərə siyahı | yeni | köçür | gizlət | göstər | bağla
+Sistem:   kömək, haqqında, saat, yaddaş, disk, rəng <0-15>, yenidən, söndür, kilid, təmizlə
+Pəncərə:  menyu, pəncərə siyahı | yeni | köçür | gizlət | göstər | bağla, bildir <mətn>
 Qovluq:   siyahı (ls), keç (cd), qovluq (pwd), qovluq_yarat (mkdir), fayl_yarat, sil (rm)
 Fayl:     yaz <fayl> <mətn>, oxu <fayl> (cat)
-Proqram:  qeyd <fayl>, fayllar, işlət <fayl.sea>, başlat <fayl.sea>
+Proqram:  qeyd <fayl>, fayllar, kalkulyator, monitor, ayarlar, işlət <fayl.sea>, başlat <fayl.sea>
 Proses:   proseslər (ps), dayandır <pid>
 Paket:    paket siyahı, paket yüklə <ad>
 Başqa:    əks <mətn>, hesabla 12 + 30, format (diski sıfırlayır)
@@ -143,6 +184,9 @@ isə ayrıca pəncərədə, fonda işə salır.
 | `cekirdek/tt.sea` | TrueType mühərriki |
 | `cekirdek/serif.sea` | köhnə bitmap şrift |
 | `cekirdek/proses.sea` | proseslər, planlayıcı, kətan |
+| `cekirdek/proqramlar.sea` | Kalkulyator, Sistem monitoru, Ayarlar |
+| `cekirdek/axtar.sea` | Axtar paneli |
+| `cekirdek/interfeys.sea` | kilid ekranı, bildirişlər, Başlat menyusu, söndürmə |
 | `cekirdek/qeyd.sea` | Qeyd redaktoru və Fayllar |
 | `cekirdek/kesme.sea` | IDT, PIC, PIT |
 | `cekirdek/disk.sea` | ATA sürücüsü |
@@ -171,11 +215,13 @@ sektor 20480..    şriftlər
 0x100000      çəkirdək
 0x400000      disk və fayl buferləri
 0x440000      IDT, kəsmə kodu, klaviatura və siçan buferləri
-0x450000      pəncərələrin sahələri
+0x450000      pəncərələrin sahələri (və böyütməzdən əvvəlki ölçüləri)
+0x5A0000      terminalın xanaları: kod və rəng
 0x600000      redaktorun mətni (pəncərə başına 256 KB)
 0x800000      şrift faylları, sonra hərf keşi
 0x1000000     yığın (heap)
 0x20000000    proseslərin kətanları
+0x30000000    arxa bufer (ikiqat bufer üçün)
 ```
 
 ## Kəsmələr
@@ -213,11 +259,20 @@ dəfə ilişdim:
 - Sinif sahəsini tipli qlobala mənimsətmək (`st = v.st`) qlobalın tipini "hər"-ə çevirdi,
   VM-in əsas dövrü isə registr çatışmazlığına görə yığılmadı. Proseslərin vəziyyəti buna
   görə tipli siyahılardadır.
+- Dinamik tip yoluxucudur. Terminalın buferini bir siyahıdan o birinə köçürən bir sətir
+  yazdım, dəyərlər "hər" oldu, oradan qrafika funksiyalarının rəng parametrlərinə keçdi və
+  bütün sistemdə rənglər iki qat oldu, TrueType şrift isə ümumiyyətlə yüklənmədi. Xəta bir
+  yerdə, əlamət tamam başqa yerdə idi. İndi terminalın xanaları xam yaddaşdadır.
+- Kalkulyatorun ilk variantı mətni baytlara açıb ədəd yığırdı, çəkirdəkdə isə həmin baytlar
+  dinamik gəlirdi: `1234,5 × 2` əvəzinə `2469,0001 × 4,0001` çıxırdı. Bunun içində `2n+1`
+  aydın görünür. Yeni variant ümumiyyətlə mətn ayrıştırmır, hər düymə ədədi birbaşa dəyişir.
+- Bütün modullar bir ad sahəsindədir. Başlat menyusu üçün `BM_EN = 600` yazdım, çəkirdəkdə
+  isə `BM_EN = 16` artıq açılış məlumatında ekranın eninin yeri idi. Menyu 16 piksel enində
+  çəkildi.
 
 ## Sonra nə var
 
 - proqramları çəkirdəkdən ayırmaq: ring 3 və sistem çağırışları
-- titrəməsiz ekran üçün ikiqat bufer
 - şəbəkə: virtual kart, öz TCP/IP yığınım
 - proqramın içindən `yüklə` və fayl funksiyaları (indi proqram tək fayl olmalıdır)
 - UEFI yükləyici, real kompüterdə sınaq
