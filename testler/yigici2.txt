@@ -1,0 +1,27 @@
+<<esc>><<noenter>>
+<<gozle>>
+başlat /nümunələr/toplar.sea
+başlat /nümunələr/say.sea
+<<gozle>>
+<<c-tab>><<noenter>>
+<<c-tab>><<noenter>>
+yaddaş_sınaq 6000000
+<<gozle>>
+<<gozle>>
+<<gozle>>
+<<gozle>>
+yaddaş_sınaq 6000000
+<<gozle>>
+<<gozle>>
+<<gozle>>
+<<gozle>>
+ps
+ölç
+brauzer info.cern.ch
+<<gozle>>
+<<gozle>>
+<<gozle>>
+<<sekil:yy2>>
+<<c-w>><<noenter>>
+<<gozle>>
+<<sekil:yy3>>

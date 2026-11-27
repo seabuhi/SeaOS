@@ -506,7 +506,7 @@ funksiya mon_çək(i)
     dəyişən ky = gy + gh + 18
     dəyişən kw = __böl(en - 24, 3)
     mon_kart(x, ky, kw, "İşləmə vaxtı", mon_vaxt(__böl(tiklər(), 100)))
-    mon_kart(x + kw + 12, ky, kw, "Yaddaş", "${__böl(yaddaş_cəmi(), 1048576)} MB")
+    mon_kart(x + kw + 12, ky, kw, "Yaddaş (yığın / cəmi)", "${__böl(__yığın_son - 0x1000000, 1048576)} / ${__böl(yaddaş_cəmi(), 1048576)} MB")
     mon_kart(x + 2 * (kw + 12), ky, kw, "Prosessor", "~${TSC_MHZ} MHz")
     dəyişən ky2 = ky + 86
     dəyişən disk = "yoxdur"

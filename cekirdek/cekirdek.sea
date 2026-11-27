@@ -1384,6 +1384,17 @@ funksiya əmri_işlət(sətir)
             dəyişən bp = br_aç()
             əgər bp >= 0 və uzunluq(hissə) > 1 onda br_yüklə(bp, hissə[1], doğru)
         bitdi
+    yoxsa əgər əmr == "yaddaş_sınaq" onda
+        # yığıcı sınağı: çoxlu müvəqqəti mətn yaradır
+        dəyişən say = 3000000
+        əgər uzunluq(hissə) > 1 onda say = mətn_ədəd(hissə[1])
+        dəyişən t0 = __saat_mikros()
+        dəyişən cəm = 0
+        dövr i = 1-dən say-a qədər
+            dəyişən m = "sınaq " + "${i}"
+            cəm += uzunluq(m)
+        bitdi
+        göstər("${say} mətn, ${__böl(__saat_mikros() - t0, 1000)} ms; yığın ${__böl(__yığın_son - 0x1000000, 1048576)} MB, yığım ${__yy_say} dəfə")
     yoxsa əgər əmr == "ölç" və_ya əmr == "olc" onda
         # ekranın yenilənmə sürəti
         əgər qr_var onda
@@ -1401,6 +1412,7 @@ funksiya əmri_işlət(sətir)
             dəyişən t4 = __saat_mikros()
             ekran_yenilə()
             göstər("Tam yeniləmə: ${__böl(t1 - t0, 10000)} ms   divar: ${__böl(t2 - t1, 1000)} ms   köçürmə: ${__böl(t3 - t2, 1000)} ms   pəncərələr: ${__böl(t4 - t3, 1000)} ms")
+            göstər("Yığın: ${__böl(__yığın_son - 0x1000000, 1024)} KB, canlı ${__böl(__yy_canlı, 1024)} KB, yığım ${__yy_say} dəfə")
         bitdi
     yoxsa əgər əmr == "təqvim" və_ya əmr == "teqvim" onda
         əgər qr_var onda təqvim_aç()
