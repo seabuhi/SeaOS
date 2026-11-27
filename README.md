@@ -45,7 +45,14 @@ düyməsi virtual maşının enerjisini ACPI portu ilə həqiqətən kəsir.
 **Pəncərələr.** Hər pəncərədə üç düymə var: böyüt, gizlət, bağla. Başlığa iki dəfə klik və ya
 `Ctrl+↑` də böyüdür. Sağ-alt küncdən dartıb ölçünü dəyişmək olur. Terminalın ölçüsü dəyişəndə
 içindəki mətn itmir. Sağ yuxarıda bildirişlər çıxır (proses bitəndə, ayar dəyişəndə) və beş
-saniyədən sonra özü yox olur.
+saniyədən sonra özü yox olur. Masaüstündə sağ klik kiçik menyu açır: terminal, fayllar, yeni
+qeyd, axtarış, növbəti divar kağızı, kilid. Pəncərənin üstündə isə böyüt, gizlət, bağla.
+
+**Saat.** Əqrəbli siferblat və altında rəqəmli saat. Əqrəblərin bucağı üçün üzən nöqtə
+lazım olmadı: 60 dəyərlik sinus cədvəli tam ədədlərlə (×1000) yazılıb.
+
+**İlan.** Diskdə hazır oyun, `/nümunələr/ilan.sea`. Adi Sea proqramıdır, öz prosesində
+işləyir, masaüstündə nişanı var. Oxlar və ya WASD, Boşluq ilə yenidən.
 
 ![Kalkulyator və Sistem monitoru](proqramlar.png)
 
