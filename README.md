@@ -166,7 +166,8 @@ Altında qalan hissələr:
   rejim, VESA (ən böyük 32 bitlik rejim, 1920×1200-ə qədər)
 - kəsmələr: IDT, PIC, 100 Hz-lik PIT. İşləyicilərin maşın kodunu çəkirdək açılanda özü yazır
 - disk: ATA PIO, LBA28
-- SeaFS: öz fayl sistemim (super blok, blok xəritəsi, inode, qovluqlar)
+- SeaFS: öz fayl sistemim (super blok, blok xəritəsi, inode, qovluqlar). Fayl 2 MB-a qədər
+  ola bilər: 10 birbaşa, 64 dolayı və 64 × 64 ikiqat dolayı blok
 - SeaPaket: diskdəki anbardan paket quraşdırmaq
 - PS/2 siçan və klaviatura, CMOS saatı
 - zibil yığıcı: Sea-nın konservativ yığıcısı çəkirdəkdə də işləyir (köklər: stek,
