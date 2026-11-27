@@ -65,6 +65,7 @@ funksiya kilid_çək()
 bitdi
 
 funksiya kilidlə()
+    təqvim_açıq = yalan
     menyu_açıq = yalan
     axtar_açıq = yalan
     kilid_açıq = doğru

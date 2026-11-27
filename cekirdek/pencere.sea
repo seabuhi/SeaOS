@@ -842,6 +842,7 @@ funksiya ekran_yenilə()
     tapaq_çək()
     başm_çək()
     kont_çək()
+    təqvim_çək()
     bildiriş_çək()
     axtar_çək()
     qr_önə(0, qr_hünd)
@@ -1104,6 +1105,15 @@ funksiya klik_başla(x, y)
         qaytar boş
     bitdi
     dəyişən dy = dok_y()
+    dəyişən saat_üstü = sahədədir(x, y, dok_x + dok_en - 260, dy + 6, 250, DOK_HÜND - 12)
+    əgər təqvim_açıq və deyil saat_üstü onda
+        təqvim_klik(x, y)
+        qaytar boş
+    bitdi
+    əgər saat_üstü onda
+        əgər təqvim_açıq onda təqvim_bağla() yoxsa təqvim_aç()
+        qaytar boş
+    bitdi
     əgər axtar_açıq və deyil sahədədir(x, y, axtar_düymə_x(), dy + 10, AXTAR_DÜYMƏ, DOK_HÜND - 20) onda
         axtar_klik(x, y)
         qaytar boş
@@ -1204,6 +1214,16 @@ funksiya klik_başla(x, y)
 bitdi
 
 funksiya klik_bitir(x, y)
+    # pəncərəni ekranın kənarına buraxmaq onu yapışdırır
+    əgər sürükləmə və sürük_pən >= 0 onda
+        əgər x <= 3 onda
+            pəncərə_yapış(sürük_pən, -1)
+        yoxsa əgər x >= qr_en - 4 onda
+            pəncərə_yapış(sürük_pən, 1)
+        yoxsa əgər y <= 3 onda
+            pəncərə_böyüt(sürük_pən)
+        bitdi
+    bitdi
     sürükləmə = yalan
     ölçü_dartma = yalan
     sürük_pən = -1

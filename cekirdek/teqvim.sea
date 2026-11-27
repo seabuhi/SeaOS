@@ -1,0 +1,198 @@
+# ===============================================================
+#  Təqvim (dokdakı saata klik), pəncərə yapışdırma, redaktorda geri al
+# ===============================================================
+
+# ---------------- təqvim ----------------
+təqvim_açıq = yalan
+tq_il = 2026
+tq_ay = 1
+TQ_EN = 360
+TQ_HÜND = 380
+AY_ADI = ["Yanvar", "Fevral", "Mart", "Aprel", "May", "İyun", "İyul", "Avqust", "Sentyabr", "Oktyabr", "Noyabr", "Dekabr"]
+HƏFTƏ_QISA = ["B.e", "Ç.a", "Ç", "C.a", "C", "Ş", "B"]
+
+funksiya ayın_günləri(il, ay)
+    əgər ay == 2 onda
+        əgər (__qalıq(il, 4) == 0 və __qalıq(il, 100) != 0) və_ya __qalıq(il, 400) == 0 onda qaytar 29
+        qaytar 28
+    bitdi
+    əgər ay == 4 və_ya ay == 6 və_ya ay == 9 və_ya ay == 11 onda qaytar 30
+    qaytar 31
+bitdi
+
+funksiya tq_x() => dok_x + dok_en - TQ_EN - 10
+funksiya tq_y() => dok_y() - TQ_HÜND - 12
+
+funksiya təqvim_aç()
+    menyu_açıq = yalan
+    kont_açıq = yalan
+    tq_ay = __bcd(__cmos(8))
+    tq_il = 2000 + __bcd(__cmos(9))
+    əgər tq_ay < 1 və_ya tq_ay > 12 onda tq_ay = 1
+    təqvim_açıq = doğru
+    ekran_yenilə()
+bitdi
+
+funksiya təqvim_bağla()
+    təqvim_açıq = yalan
+    ekran_yenilə()
+bitdi
+
+funksiya təqvim_ay_dəyiş(d)
+    tq_ay += d
+    əgər tq_ay < 1 onda
+        tq_ay = 12
+        tq_il -= 1
+    bitdi
+    əgər tq_ay > 12 onda
+        tq_ay = 1
+        tq_il += 1
+    bitdi
+    ekran_yenilə()
+bitdi
+
+funksiya təqvim_çək()
+    əgər deyil təqvim_açıq onda qaytar boş
+    dəyişən x = tq_x()
+    dəyişən y = tq_y()
+    qr_kölgə(x, y, TQ_EN, TQ_HÜND, 18, 7)
+    qr_yumru(x, y, TQ_EN, TQ_HÜND, 18, R_MENYU, 248)
+    qr_yumru_çərçivə(x, y, TQ_EN, TQ_HÜND, 18, R_KƏNAR_İŞIQ, 190)
+    dəyişən başlıq = AY_ADI[tq_ay - 1] + " ${tq_il}"
+    qr_yazı(x + 22, y + 18, başlıq, 22, R_MƏTN)
+    # ay dəyişmə oxları
+    qr_yumru(x + TQ_EN - 86, y + 16, 30, 30, 8, 0xFFFFFF, 16)
+    qr_yumru(x + TQ_EN - 48, y + 16, 30, 30, 8, 0xFFFFFF, 16)
+    qr_yazı(x + TQ_EN - 77, y + 18, "<", 22, R_MƏTN)
+    qr_yazı(x + TQ_EN - 39, y + 18, ">", 22, R_MƏTN)
+    dəyişən hx = x + 18
+    dəyişən hw = __böl(TQ_EN - 36, 7)
+    dəyişən hy = y + 66
+    dövr k = 0-dan 6-ya qədər
+        dəyişən m = HƏFTƏ_QISA[k]
+        dəyişən r = R_MƏTN_SÖNÜK
+        əgər k >= 5 onda r = 0xF87171
+        qr_mətn_aa(hx + k * hw + __böl(hw - qr_mətn_eni_aa(m), 2), hy, m, r, -1)
+    bitdi
+    # ayın birinci günü həftənin hansı günüdür (bazar ertəsi = 0)
+    dəyişən ilk = __qalıq(həftə_günü(tq_il, tq_ay, 1) + 6, 7)
+    dəyişən gün_say = ayın_günləri(tq_il, tq_ay)
+    dəyişən bu_gün = __bcd(__cmos(7))
+    dəyişən bu_ay = __bcd(__cmos(8))
+    dəyişən bu_il = 2000 + __bcd(__cmos(9))
+    dəyişən gy = hy + AA_HÜND + 10
+    dəyişən gh = 44
+    dövr g = 1-dən gün_say-a qədər
+        dəyişən yer = ilk + g - 1
+        dəyişən sx = hx + __qalıq(yer, 7) * hw
+        dəyişən sy = gy + __böl(yer, 7) * gh
+        dəyişən m = "${g}"
+        dəyişən r = R_MƏTN
+        əgər __qalıq(yer, 7) >= 5 onda r = 0xFCA5A5
+        əgər g == bu_gün və tq_ay == bu_ay və tq_il == bu_il onda
+            qr_yumru(sx + __böl(hw - 38, 2), sy, 38, 38, 19, R_AKSENT, 255)
+            r = 0xFFFFFF
+        bitdi
+        qr_mətn_aa(sx + __böl(hw - qr_mətn_eni_aa(m), 2), sy + __böl(38 - AA_HÜND, 2), m, r, -1)
+    bitdi
+bitdi
+
+funksiya təqvim_klik(x, y)
+    dəyişən tx = tq_x()
+    dəyişən ty = tq_y()
+    əgər deyil sahədədir(x, y, tx, ty, TQ_EN, TQ_HÜND) onda
+        təqvim_bağla()
+        qaytar boş
+    bitdi
+    əgər sahədədir(x, y, tx + TQ_EN - 86, ty + 16, 30, 30) onda təqvim_ay_dəyiş(-1)
+    əgər sahədədir(x, y, tx + TQ_EN - 48, ty + 16, 30, 30) onda təqvim_ay_dəyiş(1)
+bitdi
+
+# ---------------- pəncərə yapışdırma ----------------
+# tərəf: -1 sol yarı, 1 sağ yarı. Əvvəlki ölçü böyütmədəki kimi saxlanır.
+funksiya pəncərə_yapış(i, tərəf)
+    əgər i < 0 və_ya deyil ölçü_dəyişir(i) onda qaytar boş
+    dəyişən g = PƏN_GEO + i * 32
+    əgər deyil pəncərə_böyükdür(i) onda
+        __yaz64(g, px(i))
+        __yaz64(g + 8, py(i))
+        __yaz64(g + 16, pen(i))
+        __yaz64(g + 24, ph(i))
+        __yaz64(PƏN_BÖYÜK + i * 8, 1)
+    bitdi
+    dəyişən yarım = __böl(qr_en, 2)
+    dəyişən x = 10
+    əgər tərəf > 0 onda x = yarım + 5
+    pəncərə_ölçü_qoy(i, x, 10, yarım - 15, dok_y() - 24)
+    pəncərə_qaldır(i)
+    ekran_yenilə()
+bitdi
+
+# ---------------- redaktorda geri al ----------------
+# Hər pəncərəyə 16 surət (halqa). Yazı bir qrup sayılır: eyni növ əməl
+# ardıcıl gəlirsə və arada 1.5 saniyədən az keçibsə yeni surət çıxmır.
+GERİ_BAZA = 0x39000000
+GERİ_SLOT = 0x24000
+GERİ_SAY = 16
+GERİ_MƏL = 0x450800              # pəncərə başına: say, baş, son növ, son vaxt
+
+funksiya geri_m(i, k) => __oxu64(GERİ_MƏL + i * 32 + k * 8)
+
+funksiya geri_mqoy(i, k, v)
+    __yaz64(GERİ_MƏL + i * 32 + k * 8, v)
+bitdi
+
+funksiya geri_sıfırla(i)
+    dövr k = 0-dan 3-ə qədər
+        geri_mqoy(i, k, 0)
+    bitdi
+bitdi
+
+funksiya geri_yer(i, slot) => GERİ_BAZA + (i * GERİ_SAY + slot) * GERİ_SLOT
+
+funksiya geri_surət(i)
+    dəyişən baş = geri_m(i, 1)
+    dəyişən yer = geri_yer(i, baş)
+    dəyişən n = rlen(i)
+    __yaz64(yer, n)
+    __yaz64(yer + 8, rkur(i))
+    dövr k = 0-dan n - 1-ə qədər
+        __yaz32(yer + 16 + k * 4, rk(i, k))
+    bitdi
+    geri_mqoy(i, 1, __qalıq(baş + 1, GERİ_SAY))
+    dəyişən say = geri_m(i, 0) + 1
+    əgər say > GERİ_SAY onda say = GERİ_SAY
+    geri_mqoy(i, 0, say)
+bitdi
+
+# Dəyişiklikdən əvvəl çağırılır; növ: 1 yazı, 2 silmə, 3 blok əməli
+funksiya geri_qeyd(i, növ)
+    dəyişən t = tiklər()
+    əgər növ == 3 və_ya növ != geri_m(i, 2) və_ya t - geri_m(i, 3) > 150 onda geri_surət(i)
+    geri_mqoy(i, 2, növ)
+    geri_mqoy(i, 3, t)
+bitdi
+
+funksiya geri_al(i)
+    dəyişən say = geri_m(i, 0)
+    əgər say == 0 onda
+        red_xəbər = "Geri alınacaq heç nə yoxdur"
+        red_xəbər_pən = i
+        qaytar boş
+    bitdi
+    dəyişən baş = __qalıq(geri_m(i, 1) + GERİ_SAY - 1, GERİ_SAY)
+    dəyişən yer = geri_yer(i, baş)
+    dəyişən n = __oxu64(yer)
+    dövr k = 0-dan n - 1-ə qədər
+        rqoy(i, k, __oxu32(yer + 16 + k * 4))
+    bitdi
+    eqoy(i, 3, n)
+    eqoy(i, 4, __oxu64(yer + 8))
+    eqoy(i, 0, 0)
+    eqoy(i, 6, 1)
+    geri_mqoy(i, 1, baş)
+    geri_mqoy(i, 0, say - 1)
+    geri_mqoy(i, 2, 0)
+    red_xəbər = "Geri alındı"
+    red_xəbər_pən = i
+bitdi

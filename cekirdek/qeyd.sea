@@ -98,6 +98,14 @@ funksiya klaviş_ötür(c)
         kont_bağla()
         qaytar doğru
     bitdi
+    əgər təqvim_açıq onda
+        əgər c == K_SOL və_ya c == K_SAĞ onda
+            əgər c == K_SOL onda təqvim_ay_dəyiş(-1) yoxsa təqvim_ay_dəyiş(1)
+            qaytar doğru
+        bitdi
+        təqvim_bağla()
+        əgər c == 27 onda qaytar doğru
+    bitdi
     əgər axtar_açıq onda
         axtar_klaviş(c)
         qaytar doğru
@@ -381,6 +389,7 @@ funksiya red_aç(yol)
     dəyişən i = pəncərə_yarat(4, yol_adı(tam_yol) + " — Qeyd", x, y, en, hünd, tam_yol)
     əgər i < 0 onda qaytar -1
     eləvə_sıfırla(i)
+    geri_sıfırla(i)
     eqoy(i, 7, inode)
     əgər inode > 0 onda red_yüklə(i, sf_inode_oxu(inode))
     ekran_yenilə()
@@ -560,12 +569,19 @@ funksiya red_klaviş(i, c)
         bitdi
         qaytar boş
     bitdi
+    əgər c == 26 onda
+        geri_al(i)
+        məzmun_yenilə(i)
+        qaytar boş
+    bitdi
     əgər c == 24 onda
+        əgər red_seçim_var(i) onda geri_qeyd(i, 3)
         əgər red_kopyala(i) onda red_seçimi_sil(i)
         məzmun_yenilə(i)
         qaytar boş
     bitdi
     əgər c == 22 onda
+        geri_qeyd(i, 3)
         red_yapışdır(i)
         məzmun_yenilə(i)
         qaytar boş
@@ -580,6 +596,15 @@ funksiya red_klaviş(i, c)
         bitdi
         məzmun_yenilə(i)
         qaytar boş
+    bitdi
+    # geri al üçün surət (eyni növ əməllər bir qrupdur)
+    dəyişən yazı_düyməsi = c == 10 və_ya c == 9 və_ya (c >= 32 və c < 0x1000)
+    əgər red_seçim_var(i) və (c == 8 və_ya c == K_SİL və_ya yazı_düyməsi) onda
+        geri_qeyd(i, 3)
+    yoxsa əgər c == 8 və_ya c == K_SİL onda
+        geri_qeyd(i, 2)
+    yoxsa əgər yazı_düyməsi onda
+        geri_qeyd(i, 1)
     bitdi
     # seçim varkən yazmaq / silmək əvvəl seçimi silir
     əgər red_seçim_var(i) onda

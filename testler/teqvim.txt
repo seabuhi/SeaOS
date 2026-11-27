@@ -1,0 +1,23 @@
+// Təqvim, pəncərə yapışdırma, redaktorda geri al
+<<esc>><<noenter>>
+<<gozle>>
+təqvim
+<<gozle>>
+<<sekil:tq1>>
+<<right>><<noenter>>
+<<gozle>>
+<<sekil:tq2>>
+<<esc>><<noenter>>
+qeyd /sənədlər/xoş_gəldin.txt
+<<gozle>>
+Salam dünya<<noenter>>
+<<gozle>>
+<<sekil:tq3>>
+<<c-z>><<noenter>>
+<<gozle>>
+<<sekil:tq4>>
+<<c-right>><<noenter>>
+<<c-tab>><<noenter>>
+<<c-left>><<noenter>>
+<<gozle>>
+<<sekil:tq5>>

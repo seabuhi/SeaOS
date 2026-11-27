@@ -26,6 +26,7 @@ yüklə "proqramlar"
 yüklə "axtar"
 yüklə "interfeys"
 yüklə "kontekst"
+yüklə "teqvim"
 
 # ---------------- boot məlumatı (yükləyici 0x500-ə yazır) ----------------
 BM = 0x500
@@ -328,6 +329,16 @@ funksiya skan_simvol(s)
             ctrl = yalan
             qaytar 0
         bitdi
+        # Ctrl+← / Ctrl+→ — pəncərəni ekranın sol / sağ yarısına yapışdır,
+        # Ctrl+↓ — əvvəlki ölçüyə qaytar
+        əgər ctrl və qr_var və (s == 0x4B və_ya s == 0x4D və_ya s == 0x50) onda
+            əgər fokus >= 0 onda
+                əgər s == 0x4B onda pəncərə_yapış(fokus, -1)
+                əgər s == 0x4D onda pəncərə_yapış(fokus, 1)
+                əgər s == 0x50 və pəncərə_böyükdür(fokus) onda pəncərə_böyüt(fokus)
+            bitdi
+            qaytar 0
+        bitdi
         # Ctrl+↑ — fokusdakı pəncərəni böyüt / əvvəlki ölçüyə qaytar
         əgər ctrl və s == 0x48 və qr_var onda
             əgər fokus >= 0 onda pəncərə_böyüt(fokus)
@@ -567,7 +578,7 @@ funksiya sətir_oxu()
 bitdi
 
 # ---------------- Tab ilə tamamlama ----------------
-KOMANDALAR = ["kömək", "haqqında", "saat", "yaddaş", "disk", "rəng", "yenidən", "söndür", "kilid", "təmizlə", "menyu", "pəncərə", "bildir", "siyahı", "keç", "qovluq", "qovluq_yarat", "fayl_yarat", "sil", "yaz", "oxu", "qeyd", "fayllar", "kalkulyator", "monitor", "ayarlar", "işlət", "başlat", "proseslər", "dayandır", "paket", "əks", "hesabla", "format"]
+KOMANDALAR = ["təqvim", "kömək", "haqqında", "saat", "yaddaş", "disk", "rəng", "yenidən", "söndür", "kilid", "təmizlə", "menyu", "pəncərə", "bildir", "siyahı", "keç", "qovluq", "qovluq_yarat", "fayl_yarat", "sil", "yaz", "oxu", "qeyd", "fayllar", "kalkulyator", "monitor", "ayarlar", "işlət", "başlat", "proseslər", "dayandır", "paket", "əks", "hesabla", "format"]
 
 # İki mətnin ortaq başlanğıcı (simvollarla)
 funksiya ortaq_baş(a, b)
@@ -1351,6 +1362,8 @@ funksiya əmri_işlət(sətir)
         yenidən_başlat()
     yoxsa əgər əmr == "söndür" və_ya əmr == "sondur" onda
         sistemi_söndür()
+    yoxsa əgər əmr == "təqvim" və_ya əmr == "teqvim" onda
+        əgər qr_var onda təqvim_aç()
     yoxsa əgər əmr == "kontekst" onda
         əgər qr_var onda sağ_klik(qr_en - 420, 300)
     yoxsa əgər əmr == "kilid" onda
