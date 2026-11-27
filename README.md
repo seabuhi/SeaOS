@@ -76,6 +76,29 @@ kimi qruplayır, sıfıra bölməyə "olmaz" deyir.
 dəfə "məşğul" payını hesablayıram. Yanında işləmə vaxtı, yaddaş, disk, ekran və işləyən
 proseslərin siyahısı.
 
+![Brauzer: dünyanın ilk veb saytı](brauzer.png)
+
+**Şəbəkə və Brauzer.** SeaOS internetə öz yolu ilə çıxır. Çəkirdək PCI şinini gəzir, Intel
+E1000 (82540EM) kartını tapır və onu öz sürücüsü ilə işə salır: qəbul və göndərmə halqaları,
+DMA, MAC ünvanı. Üstündə öz IP yığınım işləyir: Ethernet, ARP, IPv4, ICMP, UDP, DHCP, DNS və
+TCP. Açılışda sistem DHCP ilə ünvan alır, qabıqda `ping`, `dns`, `veb` əmrləri var.
+
+Brauzer səhifəni HTTP ilə yükləyir, yönləndirmələri izləyir, HTML-dən başlığı, görünən mətni
+və keçidləri çıxarır, mətni pəncərənin eninə görə sarıyır. Keçidlər `[n]` kimi görünür: Tab
+seçir, Enter açır, Backspace geri qaytarır. Şəkildə dünyanın ilk veb saytı açılıb, CERN-in
+1991-ci il səhifəsi. Hələ olmayan şey: HTTPS. Bunun üçün TLS lazımdır, onu da Sea-da yazmaq
+istəyirəm, amma bu ayrıca böyük işdir.
+
+```
+sea> ping 10.0.2.2
+  cavab 10.0.2.2: seq=1 vaxt=0.1 ms
+sea> dns seabuhi.com
+seabuhi.com → 172.67.203.120   (130 ms)
+sea> veb example.com
+HTTP/1.1 200 OK   892 bayt, 229 ms
+  Example Domain
+```
+
 ![Ayarlar](ayarlar.png)
 
 **Ayarlar.** Altı divar kağızı (Gecə, Okean, Gün batımı, Meşə, Bənövşəyi, Qrafit) və altı
@@ -186,7 +209,8 @@ Fayl:     yaz <fayl> <mətn>, oxu <fayl> (cat)
 Proqram:  qeyd <fayl>, fayllar, kalkulyator, monitor, ayarlar, işlət <fayl.sea>, başlat <fayl.sea>
 Proses:   proseslər (ps), dayandır <pid>
 Paket:    paket siyahı, paket yüklə <ad>
-Başqa:    əks <mətn>, hesabla 12 + 30, format (diski sıfırlayır)
+Şəbəkə:   şəbəkə (ip), pci, dhcp, dns <ad>, ping <ip|ad>, veb <ad[/yol]>, brauzer [ad]
+Başqa:    əks <mətn>, hesabla 12 + 30, təqvim, ölç, format (diski sıfırlayır)
 ```
 
 Qabıqda `Tab` əmrin və ya fayl yolunun qalanını yazır (`oxu /sə` + Tab → `/sənədlər/`),
@@ -215,6 +239,11 @@ isə ayrıca pəncərədə, fonda işə salır.
 | `cekirdek/proqramlar.sea` | Kalkulyator, Sistem monitoru, Ayarlar |
 | `cekirdek/axtar.sea` | Axtar paneli |
 | `cekirdek/interfeys.sea` | kilid ekranı, bildirişlər, Başlat menyusu, söndürmə |
+| `cekirdek/kontekst.sea` | sağ klik menyusu, analoq saat |
+| `cekirdek/teqvim.sea` | təqvim, pəncərə yapışdırma, redaktorda geri al |
+| `cekirdek/sebeke.sea` | PCI, E1000 sürücüsü, ARP, IPv4, ICMP, UDP, DHCP, DNS |
+| `cekirdek/veb.sea` | TCP, HTTP, HTML-dən mətn |
+| `cekirdek/brauzer.sea` | Brauzer |
 | `cekirdek/qeyd.sea` | Qeyd redaktoru və Fayllar |
 | `cekirdek/kesme.sea` | IDT, PIC, PIT |
 | `cekirdek/disk.sea` | ATA sürücüsü |
@@ -250,6 +279,9 @@ sektor 20480..    şriftlər
 0x1000000     yığın (heap)
 0x20000000    proseslərin kətanları
 0x30000000    arxa bufer (ikiqat bufer üçün)
+0x38000000    mübadilə buferi
+0x39000000    redaktorun geri al surətləri
+0x3B000000    şəbəkə: deskriptor halqaları, paket buferləri, veb səhifə
 ```
 
 ## Kəsmələr
@@ -301,6 +333,6 @@ dəfə ilişdim:
 ## Sonra nə var
 
 - proqramları çəkirdəkdən ayırmaq: ring 3 və sistem çağırışları
-- şəbəkə: virtual kart, öz TCP/IP yığınım
+- TLS, yəni HTTPS (kriptoqrafiya da Sea-da)
 - proqramın içindən `yüklə` və fayl funksiyaları (indi proqram tək fayl olmalıdır)
 - UEFI yükləyici, real kompüterdə sınaq
