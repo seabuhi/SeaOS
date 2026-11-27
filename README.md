@@ -163,6 +163,10 @@ Altında qalan hissələr:
 - SeaFS: öz fayl sistemim (super blok, blok xəritəsi, inode, qovluqlar)
 - SeaPaket: diskdəki anbardan paket quraşdırmaq
 - PS/2 siçan və klaviatura, CMOS saatı
+- zibil yığıcı: Sea-nın konservativ yığıcısı çəkirdəkdə də işləyir (köklər: stek,
+  registrlər, qloballar). Onsuz hər ekran yeniləməsi yaddaşda iz qoyurdu və bir neçə saatdan
+  sonra yığın divar kağızının keşinə çatırdı. İndi 6 milyon müvəqqəti mətndən sonra da yığın
+  bir neçə MB-da qalır, işləyən proseslər də sağ qalır
 - VESA alınmasa, sistem 80×25 mətn rejimində açılır
 
 ## Yığmaq və işə salmaq
@@ -210,7 +214,7 @@ Proqram:  qeyd <fayl>, fayllar, kalkulyator, monitor, ayarlar, işlət <fayl.sea
 Proses:   proseslər (ps), dayandır <pid>
 Paket:    paket siyahı, paket yüklə <ad>
 Şəbəkə:   şəbəkə (ip), pci, dhcp, dns <ad>, ping <ip|ad>, veb <ad[/yol]>, brauzer [ad]
-Başqa:    əks <mətn>, hesabla 12 + 30, təqvim, ölç, format (diski sıfırlayır)
+Başqa:    əks <mətn>, hesabla 12 + 30, təqvim, ölç, yaddaş_sınaq, format (diski sıfırlayır)
 ```
 
 Qabıqda `Tab` əmrin və ya fayl yolunun qalanını yazır (`oxu /sə` + Tab → `/sənədlər/`),
@@ -282,6 +286,8 @@ sektor 20480..    şriftlər
 0x38000000    mübadilə buferi
 0x39000000    redaktorun geri al surətləri
 0x3B000000    şəbəkə: deskriptor halqaları, paket buferləri, veb səhifə
+0x3C000000    zibil yığıcının bayt xəritəsi
+0x3D000000    zibil yığıcının işarələmə steki
 ```
 
 ## Kəsmələr
