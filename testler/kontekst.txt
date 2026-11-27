@@ -1,0 +1,23 @@
+// Saat, İlan oyunu, sağ klik menyusu
+<<esc>><<noenter>>
+<<gozle>>
+kontekst
+<<gozle>>
+<<sekil:kt1>>
+<<esc>><<noenter>>
+<<win>><<noenter>>
+saat<<noenter>>
+<<enter>><<noenter>>
+<<gozle>>
+<<gozle>>
+<<sekil:kt2>>
+<<win>><<noenter>>
+ilan<<noenter>>
+<<enter>><<noenter>>
+<<gozle>>
+<<gozle>>
+<<down>><<noenter>>
+<<gozle>>
+<<right>><<noenter>>
+<<gozle>>
+<<sekil:kt3>>

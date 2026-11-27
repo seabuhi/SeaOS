@@ -94,6 +94,10 @@ funksiya klaviş_ötür(c)
         kilid_aç()
         qaytar doğru
     bitdi
+    əgər kont_açıq onda
+        kont_bağla()
+        qaytar doğru
+    bitdi
     əgər axtar_açıq onda
         axtar_klaviş(c)
         qaytar doğru

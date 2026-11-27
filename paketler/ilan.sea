@@ -1,0 +1,124 @@
+# İlan — oxlar və ya WASD ilə idarə et, Boşluq ilə yenidən başla
+dəyişən XANA = 22
+dəyişən süt = ekran_eni() / XANA
+dəyişən sət = (ekran_hündürlüyü() - 44) / XANA
+süt = süt - süt % 1
+sət = sət - sət % 1
+dəyişən ilan = []
+dəyişən dx = 1
+dəyişən dy = 0
+dəyişən yem = [0, 0]
+dəyişən xal = 0
+dəyişən rekord = 0
+dəyişən bitdi_mi = yalan
+dəyişən başladı = yalan
+
+funksiya yem_qoy()
+    nə qədər ki doğru
+        dəyişən x = təsadüfi(0, süt - 1)
+        dəyişən y = təsadüfi(0, sət - 1)
+        dəyişən boşdur = doğru
+        hər h içində ilan
+            əgər h[0] == x və h[1] == y onda boşdur = yalan
+        bitdi
+        əgər boşdur onda
+            yem = [x, y]
+            qaytar boş
+        bitdi
+    bitdi
+bitdi
+
+funksiya başla()
+    ilan = []
+    dəyişən ox = (süt / 2) - (süt / 2) % 1
+    dəyişən oy = (sət / 2) - (sət / 2) % 1
+    dövr i = 0-dan 3-ə qədər
+        ilan.əlavə_et([ox - i, oy])
+    bitdi
+    dx = 1
+    dy = 0
+    xal = 0
+    bitdi_mi = yalan
+    başladı = yalan
+    yem_qoy()
+bitdi
+
+funksiya çək()
+    fon(rgb(10, 14, 24))
+    düzbucaq(0, 0, ekran_eni(), 40, rgb(16, 22, 36))
+    yazı(14, 10, "İlan   xal: ${xal}   rekord: ${rekord}", rgb(200, 210, 230))
+    dəyişən yx = yem[0] * XANA + XANA / 2
+    dəyişən yy = 44 + yem[1] * XANA + XANA / 2
+    dairə(yx, yy, XANA / 2 - 2, rgb(244, 114, 182))
+    dəyişən n = uzunluq(ilan)
+    dövr i = 0-dan n - 1-ə qədər
+        dəyişən h = ilan[i]
+        dəyişən r = rgb(52, 211, 153)
+        əgər i == 0 onda r = rgb(167, 243, 208)
+        düzbucaq(h[0] * XANA + 1, 44 + h[1] * XANA + 1, XANA - 2, XANA - 2, r)
+    bitdi
+    əgər deyil başladı onda
+        yazı(ekran_eni() / 2 - 90, ekran_hündürlüyü() / 2 - 40, "Başlamaq üçün oxlara basın", rgb(190, 200, 225))
+    bitdi
+    əgər bitdi_mi onda
+        yazı(ekran_eni() / 2 - 90, ekran_hündürlüyü() / 2 - 10, "Oyun bitdi! Boşluq — yenidən", rgb(255, 200, 120))
+    bitdi
+bitdi
+
+funksiya addım()
+    dəyişən baş = ilan[0]
+    dəyişən nx = baş[0] + dx
+    dəyişən ny = baş[1] + dy
+    əgər nx < 0 və_ya ny < 0 və_ya nx >= süt və_ya ny >= sət onda
+        bitdi_mi = doğru
+        qaytar boş
+    bitdi
+    hər h içində ilan
+        əgər h[0] == nx və h[1] == ny onda
+            bitdi_mi = doğru
+            qaytar boş
+        bitdi
+    bitdi
+    dəyişən yeni = [[nx, ny]]
+    hər h içində ilan
+        yeni.əlavə_et(h)
+    bitdi
+    əgər nx == yem[0] və ny == yem[1] onda
+        xal += 1
+        əgər xal > rekord onda rekord = xal
+        ilan = yeni
+        yem_qoy()
+    yoxsa
+        yeni.çıxar()
+        ilan = yeni
+    bitdi
+bitdi
+
+başla()
+nə qədər ki doğru
+    dəyişən k = klaviş()
+    nə qədər ki k != 0
+        əgər (k == 4097 və_ya k == 119) və dy == 0 onda
+            dx = 0
+            dy = -1
+        yoxsa əgər (k == 4098 və_ya k == 115) və dy == 0 onda
+            dx = 0
+            dy = 1
+        yoxsa əgər (k == 4099 və_ya k == 97) və dx == 0 onda
+            dx = -1
+            dy = 0
+        yoxsa əgər (k == 4100 və_ya k == 100) və dx == 0 onda
+            dx = 1
+            dy = 0
+        yoxsa əgər k == 32 və bitdi_mi onda
+            başla()
+        bitdi
+        əgər k >= 4097 və k <= 4100 onda başladı = doğru
+        əgər k == 119 və_ya k == 115 və_ya k == 97 və_ya k == 100 onda başladı = doğru
+        k = klaviş()
+    bitdi
+    əgər başladı və deyil bitdi_mi onda addım()
+    çək()
+    kadr()
+    gözlə(90)
+bitdi

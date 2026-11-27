@@ -1,0 +1,177 @@
+# ===============================================================
+#  Sağ klik menyusu və analoq saat
+# ===============================================================
+
+kont_açıq = yalan
+kont_x = 0
+kont_y = 0
+kont_pən = -1                     # pəncərənin üstündə açılıbsa onun nömrəsi
+kont_adlar = []
+kont_əmrlər = []
+KONT_EN = 260
+KONT_SƏTİR = 40
+sağ_əvvəl = yalan
+
+funksiya kont_hünd() => uzunluq(kont_adlar) * KONT_SƏTİR + 16
+
+funksiya sağ_klik(x, y)
+    əgər kilid_açıq onda qaytar boş
+    menyu_açıq = yalan
+    axtar_açıq = yalan
+    kont_adlar = []
+    kont_əmrlər = []
+    kont_pən = pəncərə_tap(x, y)
+    əgər kont_pən >= 0 onda
+        əgər ölçü_dəyişir(kont_pən) onda
+            əgər pəncərə_böyükdür(kont_pən) onda kont_adlar.əlavə_et("Əvvəlki ölçü") yoxsa kont_adlar.əlavə_et("Böyüt")
+            kont_əmrlər.əlavə_et(10)
+        bitdi
+        kont_adlar.əlavə_et("Gizlət")
+        kont_əmrlər.əlavə_et(11)
+        kont_adlar.əlavə_et("Bağla")
+        kont_əmrlər.əlavə_et(12)
+    yoxsa
+        kont_adlar = ["Terminal", "Fayllar", "Yeni qeyd", "Axtar", "Növbəti divar kağızı", "Ayarlar", "Kilidlə"]
+        kont_əmrlər = [0, 1, 2, 3, 4, 5, 6]
+    bitdi
+    kont_x = x
+    kont_y = y
+    əgər kont_x + KONT_EN > qr_en - 8 onda kont_x = qr_en - 8 - KONT_EN
+    əgər kont_y + kont_hünd() > dok_y() - 8 onda kont_y = dok_y() - 8 - kont_hünd()
+    kont_açıq = doğru
+    ekran_yenilə()
+bitdi
+
+funksiya kont_çək()
+    əgər deyil kont_açıq onda qaytar boş
+    dəyişən h = kont_hünd()
+    qr_kölgə(kont_x, kont_y, KONT_EN, h, 12, 6)
+    qr_yumru(kont_x, kont_y, KONT_EN, h, 12, R_MENYU, 248)
+    qr_yumru_çərçivə(kont_x, kont_y, KONT_EN, h, 12, R_KƏNAR_İŞIQ, 190)
+    dövr k = 0-dan uzunluq(kont_adlar) - 1-ə qədər
+        dəyişən sy = kont_y + 8 + k * KONT_SƏTİR
+        əgər sahədədir(sıçan_x, sıçan_y, kont_x + 6, sy, KONT_EN - 12, KONT_SƏTİR) onda
+            qr_yumru(kont_x + 6, sy + 2, KONT_EN - 12, KONT_SƏTİR - 4, 8, R_AKSENT, 90)
+        bitdi
+        dəyişən r = R_MƏTN
+        əgər kont_əmrlər[k] == 12 onda r = R_QIRMIZI
+        qr_mətn_aa(kont_x + 20, sy + __böl(KONT_SƏTİR - AA_HÜND, 2), kont_adlar[k], r, -1)
+    bitdi
+bitdi
+
+funksiya kont_bağla()
+    kont_açıq = yalan
+    ekran_yenilə()
+bitdi
+
+# Klik menyunun içindədirsə əmri işlədir; həmişə menyunu bağlayır
+funksiya kont_klik(x, y)
+    kont_açıq = yalan
+    əgər deyil sahədədir(x, y, kont_x, kont_y, KONT_EN, kont_hünd()) onda
+        ekran_yenilə()
+        qaytar boş
+    bitdi
+    dəyişən k = __böl(y - kont_y - 8, KONT_SƏTİR)
+    əgər k < 0 və_ya k >= uzunluq(kont_əmrlər) onda
+        ekran_yenilə()
+        qaytar boş
+    bitdi
+    kont_işlət(kont_əmrlər[k])
+bitdi
+
+funksiya yeni_qeyd_adı()
+    dəyişən n = 1
+    nə qədər ki n < 1000
+        dəyişən yol = "/sənədlər/qeyd_${n}.txt"
+        əgər sf_tap(yol, 1) <= 0 onda qaytar yol
+        n += 1
+    bitdi
+    qaytar "/sənədlər/qeyd.txt"
+bitdi
+
+funksiya kont_işlət(no)
+    əgər no == 0 onda
+        app_aç(0)
+    yoxsa əgər no == 1 onda
+        app_aç(1)
+    yoxsa əgər no == 2 onda
+        əgər fs_var onda red_aç(yeni_qeyd_adı()) yoxsa red_aç("qeydlər.txt")
+    yoxsa əgər no == 3 onda
+        axtar_aç()
+    yoxsa əgər no == 4 onda
+        ay_mövzu = __qalıq(ay_mövzu + 1, uzunluq(AY_ADLAR))
+        ay_tətbiq()
+        ay_saxla()
+        bildir("Divar kağızı", AY_ADLAR[ay_mövzu])
+    yoxsa əgər no == 5 onda
+        ay_aç()
+    yoxsa əgər no == 6 onda
+        kilidlə()
+    yoxsa əgər no == 10 onda
+        pəncərə_böyüt(kont_pən)
+    yoxsa əgər no == 11 onda
+        pəncərə_gizlət_i(kont_pən)
+        ekran_yenilə()
+    yoxsa əgər no == 12 onda
+        pəncərə_bağla(kont_pən)
+        ekran_yenilə()
+    yoxsa
+        ekran_yenilə()
+    bitdi
+bitdi
+
+# ---------------- analoq saat ----------------
+# sin(i * 6°) × 1000, i = 0..59 (üzən nöqtə lazım deyil)
+SİN60 = [0, 105, 208, 309, 407, 500, 588, 669, 743, 809, 866, 914, 951, 978, 995, 1000, 995, 978, 951, 914, 866, 809, 743, 669, 588, 500, 407, 309, 208, 105, 0, -105, -208, -309, -407, -500, -588, -669, -743, -809, -866, -914, -951, -978, -995, -1000, -995, -978, -951, -914, -866, -809, -743, -669, -588, -500, -407, -309, -208, -105]
+
+funksiya sin60(i) => SİN60[__qalıq(i, 60)]
+funksiya cos60(i) => SİN60[__qalıq(i + 15, 60)]
+
+# Qalın xətt: kiçik dairələrin ardıcıllığı
+funksiya qalın_xətt(x1, y1, x2, y2, q, rəng)
+    dəyişən dx = x2 - x1
+    dəyişən dy = y2 - y1
+    dəyişən n = dx
+    əgər n < 0 onda n = 0 - n
+    dəyişən m = dy
+    əgər m < 0 onda m = 0 - m
+    əgər m > n onda n = m
+    əgər n == 0 onda n = 1
+    dəyişən r = __böl(q, 2)
+    dövr t = 0-dan n-ə qədər
+        dəyişən x = x1 + __böl(dx * t, n)
+        dəyişən y = y1 + __böl(dy * t, n)
+        qr_yumru(x - r, y - r, q, q, r, rəng, 255)
+    bitdi
+bitdi
+
+# Əqrəb: mərkəzdən i/60 dövrə istiqamətində uz uzunluğunda
+funksiya əqrəb(cx, cy, i, uz, q, rəng)
+    dəyişən x = cx + __böl(sin60(i) * uz, 1000)
+    dəyişən y = cy - __böl(cos60(i) * uz, 1000)
+    qalın_xətt(cx, cy, x, y, q, rəng)
+bitdi
+
+funksiya analoq_saat_çək(cx, cy, r)
+    qr_kölgə(cx - r, cy - r, r * 2, r * 2, r, 4)
+    qr_yumru(cx - r, cy - r, r * 2, r * 2, r, 0x0B1120, 255)
+    qr_yumru_çərçivə(cx - r, cy - r, r * 2, r * 2, r, R_KƏNAR_İŞIQ, 220)
+    dövr i = 0-dan 59-a qədər
+        dəyişən d = r - 14
+        dəyişən x = cx + __böl(sin60(i) * d, 1000)
+        dəyişən y = cy - __böl(cos60(i) * d, 1000)
+        əgər __qalıq(i, 5) == 0 onda
+            qr_yumru(x - 3, y - 3, 6, 6, 3, R_MƏTN, 255)
+        yoxsa
+            qr_yumru(x - 1, y - 1, 3, 3, 1, R_MƏTN_SÖNÜK, 200)
+        bitdi
+    bitdi
+    dəyişən san = __bcd(__cmos(0))
+    dəyişən dəq = __bcd(__cmos(2))
+    dəyişən st = __bcd(__cmos(4))
+    əqrəb(cx, cy, __qalıq(st, 12) * 5 + __böl(dəq, 12), __böl(r * 50, 100), 8, R_MƏTN)
+    əqrəb(cx, cy, dəq, __böl(r * 72, 100), 6, R_MƏTN)
+    əqrəb(cx, cy, san, __böl(r * 80, 100), 2, R_AKSENT)
+    qr_dairə(cx, cy, 7, R_AKSENT)
+    qr_dairə(cx, cy, 3, 0x0B1120)
+bitdi

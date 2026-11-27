@@ -367,8 +367,8 @@ bitdi
 #  Proqramlar: masaüstü nişanları və dokda sancılmış düymələr
 #  Nişanlar (loqolar) kodla çəkilir: qradientli yumru kvadrat + simvol.
 # ===============================================================
-APP_ADLAR = ["Terminal", "Fayllar", "Qeyd", "Saat", "Toplar", "Rəssam", "Haqqında", "Kalkulyator", "Monitor", "Ayarlar"]
-APP_SAY = 10
+APP_ADLAR = ["Terminal", "Fayllar", "Qeyd", "Saat", "Toplar", "Rəssam", "Haqqında", "Kalkulyator", "Monitor", "Ayarlar", "İlan"]
+APP_SAY = 11
 DOK_APPLAR = [0, 1, 2, 7, 8, 9]  # dokda sancılmış proqramlar
 DOK_APP_SAY = 6
 DOK_İKON = 36
@@ -473,6 +473,13 @@ funksiya ikon_çək(id, x, y, s)
             dəyişən bh = u * (3 + __qalıq(b * 5 + 3, 8))
             qr_yumru(x + u * 3 + b * (sütun_en + u), y + s - u * 3 - bh, sütun_en, bh, __böl(u, 2), 0xECFDF5, 240)
         bitdi
+    yoxsa əgər id == 10 onda
+        qr_yumru_qrad(x, y, s, s, k, 0x4ADE80, 0x15803D)
+        dəyişən yarım = __böl(u * 3, 2)
+        dövr t = 0-dan 6-ya qədər
+            qr_dairə(x + u * 3 + t * u * 2 - __böl(t * t * u, 6), y + u * 12 - t * u - __böl(t * u, 3), yarım, 0xECFDF5)
+        bitdi
+        qr_dairə(x + u * 9, y + u * 4, u + 1, 0xF472B6)
     yoxsa əgər id == 9 onda
         qr_yumru_qrad(x, y, s, s, k, 0x94A3B8, 0x334155)
         dəyişən cx = x + __böl(s, 2)
@@ -542,9 +549,12 @@ funksiya app_aç(id)
         mon_aç()
     yoxsa əgər id == 9 onda
         ay_aç()
-    yoxsa əgər id == 4 və_ya id == 5 onda
+    yoxsa əgər id == 4 və_ya id == 5 və_ya id == 10 onda
         dəyişən yol = "/nümunələr/toplar.sea"
         əgər id == 5 onda yol = "/nümunələr/rəssam.sea"
+        əgər id == 10 onda yol = "/nümunələr/ilan.sea"
+        # köhnə diskdə nümunə yoxdursa yenidən yazılır
+        əgər fs_var və sf_tap(yol, 1) <= 0 onda nümunələri_yaz()
         əgər proses_fayldan(yol) < 0 onda
             pəncərə_göstər_i(0)
             ekran_yenilə()
@@ -758,9 +768,21 @@ bitdi
 
 funksiya saat_məzmun_çək(i)
     içəri_təmizlə(i)
+    dəyişən en = pen(i)
+    dəyişən r = __böl(en, 2) - 40
+    dəyişən r2 = __böl(ph(i) - BAŞLIQ_HÜND - 130, 2)
+    əgər r2 < r onda r = r2
+    əgər r < 40 onda r = 40
+    dəyişən cx = px(i) + __böl(en, 2)
+    dəyişən cy = py(i) + BAŞLIQ_HÜND + 26 + r
+    analoq_saat_çək(cx, cy, r)
     dəyişən m = saat_mətni()
-    qr_mətn_nəhəng(px(i) + 28, py(i) + BAŞLIQ_HÜND + 26, m.kəs(0, 8), R_YAŞIL, 2)
-    qr_mətn_aa(px(i) + 32, py(i) + BAŞLIQ_HÜND + 26 + 2 * AA_HÜND + 16, m.kəs(10).təmizlə(), R_MƏTN_SÖNÜK, -1)
+    dəyişən s = m.kəs(0, 8)
+    dəyişən sw = qr_yazı_eni(s, 36)
+    qr_yazı(cx - __böl(sw, 2), cy + r + 22, s, 36, R_MƏTN)
+    dəyişən t = tarix_sözlə()
+    dəyişən tw = qr_yazı_eni(t, 18)
+    qr_yazı(cx - __böl(tw, 2), cy + r + 70, t, 18, R_MƏTN_SÖNÜK)
 bitdi
 
 funksiya məzmun_çək(i)
@@ -818,6 +840,7 @@ funksiya ekran_yenilə()
     pəncərələri_çək()
     tapaq_çək()
     başm_çək()
+    kont_çək()
     bildiriş_çək()
     axtar_çək()
     qr_önə(0, qr_hünd)
@@ -1036,7 +1059,7 @@ funksiya yeni_pəncərə(növ)
     əgər növ == 7 onda qaytar mon_aç()
     əgər növ == 8 onda qaytar ay_aç()
     əgər növ == 2 onda
-        i = pəncərə_yarat(2, "Saat", x, y, 380, 220, "")
+        i = pəncərə_yarat(2, "Saat", x, y, 400, 540, "")
     yoxsa
         i = pəncərə_yarat(1, "Haqqında", x, y, 760, 300,
             "SeaOS 0.8\nSea dilində yazılmış əməliyyat sistemi.\n\nÇəkirdək, sürücülər, qovluq sistemi, qrafika,\npəncərələr, proseslər, redaktor və Sea-nın özü — hamısı bir dildə.\nNə C, nə assembler, nə hazır kitabxana.")
@@ -1073,6 +1096,10 @@ bitdi
 funksiya klik_başla(x, y)
     əgər kilid_açıq onda
         kilid_aç()
+        qaytar boş
+    bitdi
+    əgər kont_açıq onda
+        kont_klik(x, y)
         qaytar boş
     bitdi
     dəyişən dy = dok_y()
