@@ -1,0 +1,33 @@
+// SeaFS ikiqat dolayı blok: 37 KB-dan böyük fayl
+<<esc>><<noenter>>
+<<gozle>>
+qeyd /sənədlər/boyuk.txt
+<<gozle>>
+Salam, bu setir fayli boyutmek ucundur. 0123456789
+<<c-a>><<c-c>><<end>><<c-v>><<noenter>>
+<<c-a>><<c-c>><<end>><<c-v>><<noenter>>
+<<c-a>><<c-c>><<end>><<c-v>><<noenter>>
+<<c-a>><<c-c>><<end>><<c-v>><<noenter>>
+<<c-a>><<c-c>><<end>><<c-v>><<noenter>>
+<<c-a>><<c-c>><<end>><<c-v>><<noenter>>
+<<c-a>><<c-c>><<end>><<c-v>><<noenter>>
+<<c-a>><<c-c>><<end>><<c-v>><<noenter>>
+<<c-a>><<c-c>><<end>><<c-v>><<noenter>>
+<<c-a>><<c-c>><<end>><<c-v>><<noenter>>
+<<c-a>><<c-c>><<end>><<c-v>><<noenter>>
+<<gozle>>
+<<c-s>><<noenter>>
+<<gozle>>
+<<sekil:fs1>>
+<<c-w>><<noenter>>
+fayllar
+<<gozle>>
+<<down>><<noenter>>
+<<enter>><<noenter>>
+<<gozle>>
+<<sekil:fs2>>
+<<c-w>><<noenter>>
+qeyd /sənədlər/boyuk.txt
+<<gozle>>
+<<gozle>>
+<<sekil:fs3>>

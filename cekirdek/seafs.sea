@@ -15,6 +15,7 @@
 #     24  dəyişmə (8)
 #     32  10 birbaşa blok (8 × 10)
 #     112 dolayı blok (8)   — daha 64 blok
+#     120 ikiqat dolayı (8) — 64 × 64 blok daha (köhnə disklərdə 0-dır)
 #
 #  Qovluq = 64 baytlıq yazılardan ibarət fayl:
 #     0 inode nömrəsi (8),  8 ad (56 bayt, UTF-8, sıfırla doldurulur)
@@ -29,7 +30,7 @@ SF_BLOKLAR = 8192                # 4 MB
 SF_İNODE_SAY = 512
 SF_YAZI = 64                     # qovluq yazısının ölçüsü
 SF_AD_MAKS = 55
-SF_MAKS_ÖLÇÜ = 37888             # (10 + 64) × 512
+SF_MAKS_ÖLÇÜ = 2135040           # (10 + 64 + 64 × 64) × 512, təxminən 2 MB
 
 # inode siyahısının sahələri
 İ_NÖMRƏ = 0
@@ -38,12 +39,13 @@ SF_MAKS_ÖLÇÜ = 37888             # (10 + 64) × 512
 İ_VAXT = 3
 İ_DOLAYI = 4
 İ_BLOK = 5                       # 5..14 — birbaşa bloklar
+İ_İKİQAT = 15                    # ikiqat dolayı blok
 
 # İş buferləri (fiziki yaddaş, yığından kənar)
 BUF_A = 0x400000
 BUF_B = 0x400200
 BUF_C = 0x400400
-BUF_FAYL = 0x410000              # fayl məzmunu üçün 64 KB
+BUF_FAYL = 0x3E400000            # fayl məzmunu üçün (2 MB-dan çox yer)
 
 # Super blok sahələri (ayrıca qloballar — lüğət dinamik olardı)
 sb_var = yalan
@@ -178,6 +180,7 @@ funksiya sf_boş_inode(nömrə, növ)
     dövr k = 0-dan 9-a qədər
         nd.əlavə_et(0)
     bitdi
+    nd.əlavə_et(0)
     qaytar nd
 bitdi
 
@@ -188,6 +191,7 @@ funksiya sf_inode_oxu(i)
     dövr k = 0-dan 9-a qədər
         nd.əlavə_et(__oxu64(o + 32 + k * 8))
     bitdi
+    nd.əlavə_et(__oxu64(o + 120))
     qaytar nd
 bitdi
 
@@ -203,6 +207,7 @@ funksiya sf_inode_yaz(nd)
         __yaz64(o + 32 + k * 8, nd[İ_BLOK + k])
     bitdi
     __yaz64(o + 112, nd[İ_DOLAYI])
+    __yaz64(o + 120, nd[İ_İKİQAT])
     sf_blok_yaz(sb_inode + __böl(i - 1, 4), BUF_C)
 bitdi
 
@@ -223,7 +228,7 @@ funksiya sf_fayl_blok(nd, k, yarat)
         qaytar nd[İ_BLOK + k]
     bitdi
     dəyişən j = k - 10
-    əgər j >= 64 onda qaytar 0
+    əgər j >= 64 onda qaytar sf_ikiqat_blok(nd, j - 64, yarat)
     əgər nd[İ_DOLAYI] == 0 onda
         əgər deyil yarat onda qaytar 0
         nd[İ_DOLAYI] = sf_blok_ayır()
@@ -236,6 +241,37 @@ funksiya sf_fayl_blok(nd, k, yarat)
         sf_blok_oxu(nd[İ_DOLAYI], BUF_B)
         __yaz64(BUF_B + j * 8, b)
         sf_blok_yaz(nd[İ_DOLAYI], BUF_B)
+    bitdi
+    qaytar b
+bitdi
+
+# İkiqat dolayı: birinci səviyyə 64 göstərici, hər biri daha 64 bloka.
+# sf_blok_ayır BUF_B-ni işlədir, ona görə hər ayırmadan sonra blok yenidən oxunur.
+funksiya sf_ikiqat_blok(nd, j, yarat)
+    əgər j >= 4096 onda qaytar 0
+    əgər nd[İ_İKİQAT] == 0 onda
+        əgər deyil yarat onda qaytar 0
+        nd[İ_İKİQAT] = sf_blok_ayır()
+        sf_inode_yaz(nd)
+    bitdi
+    dəyişən xarici = __böl(j, 64)
+    dəyişən daxili = __qalıq(j, 64)
+    sf_blok_oxu(nd[İ_İKİQAT], BUF_B)
+    dəyişən l1 = __oxu64(BUF_B + xarici * 8)
+    əgər l1 == 0 onda
+        əgər deyil yarat onda qaytar 0
+        l1 = sf_blok_ayır()
+        sf_blok_oxu(nd[İ_İKİQAT], BUF_B)
+        __yaz64(BUF_B + xarici * 8, l1)
+        sf_blok_yaz(nd[İ_İKİQAT], BUF_B)
+    bitdi
+    sf_blok_oxu(l1, BUF_B)
+    dəyişən b = __oxu64(BUF_B + daxili * 8)
+    əgər b == 0 və yarat onda
+        b = sf_blok_ayır()
+        sf_blok_oxu(l1, BUF_B)
+        __yaz64(BUF_B + daxili * 8, b)
+        sf_blok_yaz(l1, BUF_B)
     bitdi
     qaytar b
 bitdi
@@ -443,6 +479,20 @@ funksiya sf_sil(yol, cari)
             sf_blok_azad(__oxu64(BUF_B + j * 8))
         bitdi
         sf_blok_azad(nd[İ_DOLAYI])
+    bitdi
+    əgər nd[İ_İKİQAT] != 0 onda
+        dövr x = 0-dan 63-ə qədər
+            sf_blok_oxu(nd[İ_İKİQAT], BUF_B)
+            dəyişən l1 = __oxu64(BUF_B + x * 8)
+            əgər l1 != 0 onda
+                dövr y = 0-dan 63-ə qədər
+                    sf_blok_oxu(l1, BUF_B)
+                    sf_blok_azad(__oxu64(BUF_B + y * 8))
+                bitdi
+                sf_blok_azad(l1)
+            bitdi
+        bitdi
+        sf_blok_azad(nd[İ_İKİQAT])
     bitdi
     sf_inode_yaz(sf_boş_inode(inom, 0))
     sf_qovluqdan_sil(vn, ad)

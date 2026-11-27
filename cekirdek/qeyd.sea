@@ -19,7 +19,7 @@
 ƏLAVƏ_BAZA = 0x451000
 RED_BAZA = 0x600000
 RED_ADDIM = 0x40000
-RED_MAKS = 36000
+RED_MAKS = 65000
 RƏNG_TMP = 0x5F0000
 
 # rənglər (Sea sintaksisi üçün)

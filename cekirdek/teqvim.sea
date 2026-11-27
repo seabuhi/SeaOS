@@ -132,7 +132,7 @@ bitdi
 # Hər pəncərəyə 16 surət (halqa). Yazı bir qrup sayılır: eyni növ əməl
 # ardıcıl gəlirsə və arada 1.5 saniyədən az keçibsə yeni surət çıxmır.
 GERİ_BAZA = 0x39000000
-GERİ_SLOT = 0x24000
+GERİ_SLOT = 0x40000              # 16 + 65000 × 4 bayt sığır
 GERİ_SAY = 16
 GERİ_MƏL = 0x450800              # pəncərə başına: say, baş, son növ, son vaxt
 
