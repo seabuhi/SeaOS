@@ -1,6 +1,5 @@
 // Çoxtapşırıqlılıq sınağı: bir neçə Sea proqramı eyni anda öz pəncərələrində
 // İşlət: powershell -ExecutionPolicy Bypass -File seaos/isle.ps1 -Fayl seaos/testler/prosesler.txt -Gozle 1500
-format
 başlat /nümunələr/toplar.sea
 başlat /nümunələr/say.sea
 qeyd /sayğac.sea

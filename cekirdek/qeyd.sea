@@ -630,8 +630,7 @@ funksiya fm_çək(i)
     dəyişən en = pen(i) - 32
     dəyişən y = fm_üst_y(i)
     əgər deyil fs_var onda
-        qr_mətn_aa(x + 4, y + 4, "Disk formatlanmayıb", R_QIRMIZI, -1)
-        qr_mətn_aa(x + 4, y + 4 + AA_HÜND, "Qabıqda 'format' yazın", R_MƏTN_SÖNÜK, -1)
+        qr_mətn_aa(x + 4, y + 4, "Disk tapılmadı", R_QIRMIZI, -1)
         qaytar boş
     bitdi
     əgər eq(i, 0) <= 0 onda eqoy(i, 0, 1)

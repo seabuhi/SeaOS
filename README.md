@@ -17,8 +17,10 @@ onlar SIL OFL 1.1 ilədir ([sriftler/OFL.txt](sriftler/OFL.txt)).
 
 ## Nə var
 
-Açılanda 1600×900 ekranda masaüstü gəlir: solda proqramların nişanları, aşağıda dok, ortada
-qabıq. Nişana iki dəfə bas, proqram açılacaq.
+Açılanda masaüstü ekranın öz ölçüsündə gəlir (1920×1200-ə qədər): solda proqramların
+nişanları, aşağıda dok, ortada qabıq. Nişana iki dəfə bas, proqram açılacaq. Fayl sistemi də
+hazırdır: ilk açılışda sistem diski özü qurur, `sənədlər`, `proqramlar` və `nümunələr`
+qovluqlarını yaradır. Heç nəyi formatlamaq lazım deyil.
 
 ![Eyni anda işləyən proseslər](prosesler.png)
 
@@ -41,8 +43,8 @@ bitdi
 ```
 
 Başqa funksiyalar: `düzbucaq`, `xətt`, `piksel`, `klaviş`, `siçan_basılıb`, `ekran_eni`,
-`ekran_hündürlüyü`. `format` edəndə diskə üç nümunə düşür: `/nümunələr/toplar.sea`,
-`say.sea`, `rəssam.sea`.
+`ekran_hündürlüyü`. Diskdə üç nümunə hazır durur: `/nümunələr/toplar.sea`, `say.sea`,
+`rəssam.sea`.
 
 ![Qeyd redaktoru](redaktor.png)
 
@@ -66,7 +68,7 @@ Oxlar, Home/End, PgUp/PgDn, Ctrl kombinasiyaları işləyir. `Ctrl+Tab` pəncər
 Altında qalan hissələr:
 
 - yükləyici: 512 baytlıq MBR, E820, A20, unreal rejim, 4 GB səhifə cədvəli, 64 bitlik uzun
-  rejim, VESA (ən böyük 32 bitlik rejim, 1600×900-ə qədər)
+  rejim, VESA (ən böyük 32 bitlik rejim, 1920×1200-ə qədər)
 - kəsmələr: IDT, PIC, 100 Hz-lik PIT. İşləyicilərin maşın kodunu çəkirdək açılanda özü yazır
 - disk: ATA PIO, LBA28
 - SeaFS: öz fayl sistemim (super blok, blok xəritəsi, inode, qovluqlar)
@@ -89,11 +91,13 @@ powershell -ExecutionPolicy Bypass -File seaos/isle.ps1 -Pencere -Qalsin
 ```
 
 Çəkirdəyi yığmaq təxminən 9 saniyə çəkir, obraz isə bir saniyədən tez hazır olur.
-`isle.ps1` VM-i hər dəfə sıfırdan yaradır, 1600×900 rejimini əlavə edir və istəsən
-klaviaturadan əmr yazıb ekran şəkli çəkir:
+`isle.ps1` VM-i hər dəfə sıfırdan yaradır. Monitorun fiziki ölçüsünü özü tapır (Windows-un
+125-150% böyütməsinə baxmadan), SeaOS-u həmin ölçüdə açır, VirtualBox isə tam ekranda 1:1
+göstərir, ona görə şəkil dartılmır, piksel görünmür. Tam ekrandan çıxmaq: sağ Ctrl + F.
+İstəsən klaviaturadan əmr yazıb ekran şəkli də çəkir:
 
 ```bash
-powershell -ExecutionPolicy Bypass -File seaos/isle.ps1 -Yaz "format|ls|saat"
+powershell -ExecutionPolicy Bypass -File seaos/isle.ps1 -Yaz "ls|saat"
 powershell -ExecutionPolicy Bypass -File seaos/isle.ps1 -Fayl seaos/testler/prosesler.txt
 ```
 
@@ -116,7 +120,7 @@ Fayl:     yaz <fayl> <mətn>, oxu <fayl> (cat)
 Proqram:  qeyd <fayl>, fayllar, işlət <fayl.sea>, başlat <fayl.sea>
 Proses:   proseslər (ps), dayandır <pid>
 Paket:    paket siyahı, paket yüklə <ad>
-Başqa:    əks <mətn>, hesabla 12 + 30, format
+Başqa:    əks <mətn>, hesabla 12 + 30, format (diski sıfırlayır)
 ```
 
 `işlət` proqramı qabığın özündə işlədir (proqram `daxil_et()` ilə soruşa bilir), `başlat`
@@ -156,7 +160,7 @@ isə ayrıca pəncərədə, fonda işə salır.
 sektor 0          boot sektoru
 sektor 1..48      ikinci mərhələ
 sektor 49..       çəkirdək (~1.5 MB, 0x100000-a yüklənir)
-sektor 8192..     SeaFS, 4 MB (ilk dəfə `format` ilə qurulur)
+sektor 8192..     SeaFS, 4 MB (ilk açılışda sistem özü qurur)
 sektor 16384..    paket anbarı
 sektor 20480..    şriftlər
 ```

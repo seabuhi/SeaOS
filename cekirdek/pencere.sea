@@ -480,7 +480,7 @@ funksiya app_aç(id)
         əgər proses_fayldan(yol) < 0 onda
             pəncərə_göstər_i(0)
             ekran_yenilə()
-            göstər("Nümunə proqramlar diskdədir: əvvəlcə 'format' yazın.")
+            göstər("Nümunə proqram tapılmadı: ${yol}")
         bitdi
     yoxsa
         yeni_pəncərə(1)

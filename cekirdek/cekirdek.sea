@@ -690,7 +690,7 @@ funksiya kömək_göstər()
     göstər("SeaFS (qovluq sistemi):")
     rənglə(RƏNG_BOZ)
     göstər("  disk               disk və SeaFS haqqında")
-    göstər("  format             diski SeaFS ilə formatlayır")
+    göstər("  format             diski sıfırlayır (bütün fayllar silinir!)")
     göstər("  siyahı (ls)        qovluğun içindəkilər")
     göstər("  keç <yol> (cd)     qovluğa keçir")
     göstər("  qovluq (pwd)       cari qovluq")
@@ -762,11 +762,19 @@ fs_var = yalan
 
 funksiya fs_yoxla()
     əgər fs_var onda qaytar doğru
-    göstər("Disk SeaFS ilə formatlanmayıb. 'format' yazın.")
+    göstər("Disk tapılmadı.")
     qaytar yalan
 bitdi
 
-# Formatdan sonra diskə nümunə proqramlar yazılır
+# Standart qovluqlar: ilk açılışda (və diski sıfırlayanda) qurulur
+funksiya sistem_qovluqları_qur()
+    sf_yarat("/sənədlər", 1, 2)
+    sf_yarat("/proqramlar", 1, 2)
+    nümunələri_yaz()
+    nümunə_yaz("/sənədlər/xoş_gəldin.txt", "SeaOS-a xoş gəldin!\n\nBu fayl Qeyd redaktorunda açılıb. Dəyişdir, Ctrl+S ilə saxla.\n\n/nümunələr qovluğundakı proqramları Fayllar-dan aç,\nQeyd-də Ctrl+R basıb işə sal.\n")
+bitdi
+
+# Diskə nümunə proqramlar yazılır
 funksiya nümunə_yaz(yol, mətn)
     dəyişən i = sf_yarat(yol, 1, 1)
     əgər i > 0 onda sf_mətn_yaz(sf_inode_oxu(i), mətn)
@@ -787,7 +795,7 @@ funksiya əmr_başlat(hissə)
         qaytar boş
     bitdi
     dəyişən r = proses_fayldan(hissə[1])
-    əgər r == -3 onda göstər("Disk formatlanmayıb")
+    əgər r == -3 onda göstər("Disk tapılmadı")
     əgər r == -4 onda göstər("Fayl tapılmadı: ${hissə[1]}")
     əgər r == -1 onda göstər("Proses başlamadı (pəncərə limiti və ya mətn rejimi)")
     əgər r >= 0 onda
@@ -834,13 +842,13 @@ funksiya əmr_dayandır(hissə)
 bitdi
 
 funksiya əmr_format()
-    göstər("SeaFS formatlanır (4 MB)...")
+    göstər("Disk sıfırlanır: bütün fayllar silinir...")
     əgər sf_formatla() onda
         fs_var = doğru
         cari_qovluq = 1
         göstər("Hazırdır. İndi 'qovluq_yarat', 'yaz', 'oxu' əmrlərini işlədə bilərsiniz.")
-        nümunələri_yaz()
-        göstər("Nümunə proqramlar: /nümunələr  (başlat /nümunələr/toplar.sea)")
+        sistem_qovluqları_qur()
+        göstər("Disk təmizləndi, standart qovluqlar yenidən quruldu.")
     yoxsa
         göstər("Formatlamaq alınmadı: disk cavab vermir.")
     bitdi
@@ -1244,10 +1252,18 @@ yoxsa
     göstər("  Yaddaş: ${__böl(yaddaş_cəmi(), 1048576)} MB   Ekran: mətn rejimi 80x25")
 bitdi
 fs_var = sf_bağla()
+əgər deyil fs_var onda
+    # ilk açılış: fayl sistemi və standart qovluqlar sistemin özü tərəfindən qurulur
+    əgər sf_formatla() onda
+        fs_var = doğru
+        cari_qovluq = 1
+        sistem_qovluqları_qur()
+    bitdi
+bitdi
 əgər fs_var onda
-    göstər("  SeaFS tapıldı: ${sb_bloklar} blok, ${sf_boş_bloklar()} boş.")
+    göstər("  Disk: SeaFS, ${sf_boş_bloklar()} / ${sb_bloklar} blok boşdur.")
 yoxsa
-    göstər("  Diskdə SeaFS yoxdur — 'format' yazıb qovluq sistemini qura bilərsiniz.")
+    göstər("  Disk tapılmadı: fayllar yalnız yaddaşda olmayacaq, saxlamaq mümkün deyil.")
 bitdi
 göstər("  'kömək' yazıb Enter basın.")
 göstər("")

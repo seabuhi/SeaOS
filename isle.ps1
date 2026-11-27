@@ -117,9 +117,19 @@ if (Test-Path $vdi) {
 & $vb createvm --name $ad --ostype Other_64 --register | Out-Null
 & $vb modifyvm $ad --memory 1024 --vram 128 --firmware bios --graphicscontroller vboxvga `
     --audio-driver none --nic1 none --boot1 disk --boot2 none --boot3 none --boot4 none | Out-Null
-# 16:9 rejimi (VBE siyahisina elave olunur) ve pencereye uygun olcekleme
-& $vb setextradata $ad "CustomVideoMode1" "1600x900x32" | Out-Null
-& $vb setextradata $ad "GUI/Scale" "true" | Out-Null
+# Ekranin fiziki olcusu (Windows-un 125%/150% boyutmesinden asili olmayaraq).
+# SeaOS hemin olcude cekir, VirtualBox tam ekranda 1:1 gosterir: piksel dartilmir.
+$en = 1920; $hund = 1080
+try {
+    $vk = Get-CimInstance Win32_VideoController | Where-Object { $_.CurrentHorizontalResolution } | Select-Object -First 1
+    if ($vk) { $en = [int]$vk.CurrentHorizontalResolution; $hund = [int]$vk.CurrentVerticalResolution }
+} catch {}
+if ($en -gt 1920) { $en = 1920 }
+if ($hund -gt 1200) { $hund = 1200 }
+& $vb setextradata $ad "CustomVideoMode1" "$($en)x$($hund)x32" | Out-Null
+& $vb setextradata $ad "GUI/Scale" "false" | Out-Null
+& $vb setextradata $ad "GUI/HiDPI/UnscaledOutput" "true" | Out-Null
+& $vb setextradata $ad "GUI/Fullscreen" "true" | Out-Null
 & $vb storagectl $ad --name "IDE" --add ide | Out-Null
 & $vb storageattach $ad --storagectl "IDE" --port 0 --device 0 --type hdd --medium $vdi | Out-Null
 

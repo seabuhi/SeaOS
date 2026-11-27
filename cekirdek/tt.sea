@@ -653,11 +653,17 @@ funksiya tt_yüklə()
     bitdi
     tt_keşi_sıfırla()
     tt_var = doğru
+    # böyük ekranda (1920 və yuxarı) mətn də böyüyür, kiçik görünməsin
+    AA_HÜND = 22
+    əgər qr_en >= 1900 onda
+        UI_ÖLÇÜ = 18
+        MONO_ÖLÇÜ = 18
+        AA_HÜND = 26
+    bitdi
     # ölçülər: monoşriftin xanası və sətir qutusu
     dəyişən r = tt_hərf(MONO_ŞRİFT, MONO_ÖLÇÜ, 77)
     əgər mono_mərkəz onda r = tt_hərf(MONO_ŞRİFT, MONO_ÖLÇÜ, 48)
     AA_EN = (__oxu64(r + 32) + 32) >> 6
-    AA_HÜND = 22
     dəyişən mh = tt_yuxarı(MONO_ŞRİFT, MONO_ÖLÇÜ) + tt_aşağı(MONO_ŞRİFT, MONO_ÖLÇÜ)
     mono_bx = __böl(AA_HÜND - mh, 2) + tt_yuxarı(MONO_ŞRİFT, MONO_ÖLÇÜ)
     dəyişən uh = tt_yuxarı(UI_ŞRİFT, UI_ÖLÇÜ) + tt_aşağı(UI_ŞRİFT, UI_ÖLÇÜ)

@@ -5,14 +5,18 @@
 #  göndər" əmri verilir. Klaviatura dövründə gələn AUX baytları
 #  üç baytlıq paketə yığılır: [bayraqlar, dx, dy].
 #
-#  Kursor 12x17 piksellik oxdur; altındakı şəkil yadda saxlanır ki,
-#  siçan tərpənəndə ekran pozulmasın.
+#  Kursor hamarlanmış oxdur: forması çoxbucaqlı kimi verilir, şrift
+#  mühərrikinin rəstrləşdiricisi (tt.sea) onu alfa xəritəsinə çevirir,
+#  ağ haşiyə isə həmin xəritəni 1-2 piksel genişləndirməklə alınır.
+#  Altındakı şəkil yadda saxlanır ki, siçan tərpənəndə ekran pozulmasın.
 # ===============================================================
 
-SİÇAN_EN = 12
-SİÇAN_HÜND = 17
-SİÇAN_ÖLÇÜ = 2                   # yüksək ayırdetmədə kursor iki dəfə böyükdür
-SİÇAN_SAXLA = 0x430000           # kursorun altındakı piksellər
+SİÇAN_SAXLA = 0x430000           # kursorun altındakı piksellər (≤ 48×64)
+SİÇAN_TÜND = 0x434000            # oxun öz alfası
+SİÇAN_AĞ = 0x436000              # haşiyənin alfası
+SİÇAN_KƏNAR = 3                  # xəritədə oxun ucuna qədər boşluq
+siçan_w = 0
+siçan_h = 0
 
 sıçan_var = yalan
 sıçan_x = 0
@@ -50,30 +54,49 @@ funksiya __sıçan_əmr(v)
     qaytar __io_oxu8(0x60)               # ACK (0xFA)
 bitdi
 
-funksiya sıçan_naxış_qur()
-    sıçan_naxış = []
-    sıçan_naxış.əlavə_et("X...........")
-    sıçan_naxış.əlavə_et("XX..........")
-    sıçan_naxış.əlavə_et("X#X.........")
-    sıçan_naxış.əlavə_et("X##X........")
-    sıçan_naxış.əlavə_et("X###X.......")
-    sıçan_naxış.əlavə_et("X####X......")
-    sıçan_naxış.əlavə_et("X#####X.....")
-    sıçan_naxış.əlavə_et("X######X....")
-    sıçan_naxış.əlavə_et("X#######X...")
-    sıçan_naxış.əlavə_et("X########X..")
-    sıçan_naxış.əlavə_et("X#####XXXXX.")
-    sıçan_naxış.əlavə_et("X##X##X.....")
-    sıçan_naxış.əlavə_et("X#X.X##X....")
-    sıçan_naxış.əlavə_et("XX..X##X....")
-    sıçan_naxış.əlavə_et("X....X##X...")
-    sıçan_naxış.əlavə_et("......X##X..")
-    sıçan_naxış.əlavə_et(".......XXX..")
+# Klassik ox: yarım vahidlərlə nöqtələr (uc 0,0-dadır)
+SİÇAN_FORMA = [0, 0, 0, 34, 8, 26, 14, 40, 19, 38, 13, 24, 24, 24]
+
+funksiya sıçan_şəkli_qur()
+    dəyişən k = 38                       # 26.6-da bir yarım vahid
+    əgər qr_en >= 1900 onda k = 46
+    siçan_w = __böl(24 * k, 64) + SİÇAN_KƏNAR * 2 + 2
+    siçan_h = __böl(40 * k, 64) + SİÇAN_KƏNAR * 2 + 2
+    tt_ne = 0
+    dəyişən n = __böl(uzunluq(SİÇAN_FORMA), 2)
+    dövr i = 0-dan n - 1-ə qədər
+        dəyişən j = __qalıq(i + 1, n)
+        dəyişən x0 = SİÇAN_KƏNAR * 64 + SİÇAN_FORMA[i * 2] * k
+        dəyişən y0 = SİÇAN_KƏNAR * 64 + SİÇAN_FORMA[i * 2 + 1] * k
+        dəyişən x1 = SİÇAN_KƏNAR * 64 + SİÇAN_FORMA[j * 2] * k
+        dəyişən y1 = SİÇAN_KƏNAR * 64 + SİÇAN_FORMA[j * 2 + 1] * k
+        tt_kənar(x0, y0, x1, y1)
+    bitdi
+    tt_rəsterlə(siçan_w, siçan_h, SİÇAN_TÜND)
+    # haşiyə: hər pikseldə qonşuların ən böyük alfası (radius 1, yüksək ayırdetmədə 2)
+    dəyişən r = 1
+    əgər qr_en >= 1900 onda r = 2
+    dövr y = 0-dan siçan_h - 1-ə qədər
+        dövr x = 0-dan siçan_w - 1-ə qədər
+            dəyişən m = 0
+            dövr dy = 0 - r-dən r-ə qədər
+                dövr dx = 0 - r-dən r-ə qədər
+                    dəyişən yy = y + dy
+                    dəyişən xx = x + dx
+                    əgər yy >= 0 və yy < siçan_h və xx >= 0 və xx < siçan_w və dx * dx + dy * dy <= r * r + 1 onda
+                        dəyişən v = __oxu8(SİÇAN_TÜND + yy * siçan_w + xx)
+                        əgər v > m onda m = v
+                    bitdi
+                bitdi
+            bitdi
+            __yaz8(SİÇAN_AĞ + y * siçan_w + x, m)
+        bitdi
+    bitdi
 bitdi
 
 funksiya sıçan_başla()
     əgər deyil qr_var onda qaytar yalan
-    sıçan_naxış_qur()
+    sıçan_şəkli_qur()
     # AUX portunu aç
     __s8042_gözlə_yaz()
     __io_yaz8(0x64, 0xA8)
@@ -97,35 +120,33 @@ funksiya sıçan_başla()
     qaytar doğru
 bitdi
 
-# Kursorun altındakı sahəni saxlayır və oxu çəkir
+# Kursorun altındakı sahəni saxlayır və oxu çəkir (uc siçanın nöqtəsindədir)
 funksiya sıçan_çək()
     əgər sıçan_kilid onda qaytar boş
     əgər deyil sıçan_var və_ya sıçan_görünür onda qaytar boş
-    dəyişən en = SİÇAN_EN * SİÇAN_ÖLÇÜ
-    dəyişən hünd = SİÇAN_HÜND * SİÇAN_ÖLÇÜ
-    dövr r = 0-dan hünd - 1-ə qədər
-        dəyişən y = sıçan_y + r
-        dövr c = 0-dan en - 1-ə qədər
-            dəyişən x = sıçan_x + c
-            dəyişən yer = SİÇAN_SAXLA + (r * en + c) * 4
-            əgər x < qr_en və y < qr_hünd onda
-                __yaz32(yer, __oxu32(qr_fb + y * qr_sətir + x * 4))
-            yoxsa
-                __yaz32(yer, 0)
-            bitdi
-        bitdi
-    bitdi
-    dövr r = 0-dan SİÇAN_HÜND - 1-ə qədər
-        dəyişən b = mətn_baytları(sıçan_naxış[r])
-        dövr c = 0-dan uzunluq(b) - 1-ə qədər
-            dəyişən rəng = -1
-            əgər b[c] == 88 onda rəng = 0x0B0F16
-            əgər b[c] == 35 onda rəng = 0xFFFFFF
-            əgər rəng >= 0 onda
-                dövr sy = 0-dan SİÇAN_ÖLÇÜ - 1-ə qədər
-                    dövr sx = 0-dan SİÇAN_ÖLÇÜ - 1-ə qədər
-                        qr_piksel(sıçan_x + c * SİÇAN_ÖLÇÜ + sx, sıçan_y + r * SİÇAN_ÖLÇÜ + sy, rəng)
-                    bitdi
+    dəyişən ox = sıçan_x - SİÇAN_KƏNAR
+    dəyişən oy = sıçan_y - SİÇAN_KƏNAR
+    dövr r = 0-dan siçan_h - 1-ə qədər
+        dəyişən y = oy + r
+        dövr c = 0-dan siçan_w - 1-ə qədər
+            dəyişən x = ox + c
+            əgər x >= 0 və y >= 0 və x < qr_en və y < qr_hünd onda
+                dəyişən yer = qr_fb + y * qr_sətir + x * 4
+                dəyişən alt = __oxu32(yer)
+                __yaz32(SİÇAN_SAXLA + (r * siçan_w + c) * 4, alt)
+                dəyişən a = __oxu8(SİÇAN_AĞ + r * siçan_w + c)
+                dəyişən d = __oxu8(SİÇAN_TÜND + r * siçan_w + c)
+                əgər a > 0 onda
+                    # əvvəl ağ haşiyə, sonra tünd ox
+                    dəyişən t = 255 - a
+                    dəyişən rr = (255 * a + ((alt >> 16) & 255) * t) >> 8
+                    dəyişən gg = (255 * a + ((alt >> 8) & 255) * t) >> 8
+                    dəyişən bb = (255 * a + (alt & 255) * t) >> 8
+                    dəyişən t2 = 255 - d
+                    rr = (0x14 * d + rr * t2) >> 8
+                    gg = (0x18 * d + gg * t2) >> 8
+                    bb = (0x22 * d + bb * t2) >> 8
+                    __yaz32(yer, (rr << 16) | (gg << 8) | bb)
                 bitdi
             bitdi
         bitdi
@@ -136,14 +157,14 @@ bitdi
 funksiya sıçan_sil()
     əgər sıçan_kilid onda qaytar boş
     əgər deyil sıçan_var və_ya deyil sıçan_görünür onda qaytar boş
-    dəyişən en2 = SİÇAN_EN * SİÇAN_ÖLÇÜ
-    dəyişən hünd2 = SİÇAN_HÜND * SİÇAN_ÖLÇÜ
-    dövr r = 0-dan hünd2 - 1-ə qədər
-        dəyişən y = sıçan_y + r
-        dövr c = 0-dan en2 - 1-ə qədər
-            dəyişən x = sıçan_x + c
-            əgər x < qr_en və y < qr_hünd onda
-                __yaz32(qr_fb + y * qr_sətir + x * 4, __oxu32(SİÇAN_SAXLA + (r * en2 + c) * 4))
+    dəyişən ox = sıçan_x - SİÇAN_KƏNAR
+    dəyişən oy = sıçan_y - SİÇAN_KƏNAR
+    dövr r = 0-dan siçan_h - 1-ə qədər
+        dəyişən y = oy + r
+        dövr c = 0-dan siçan_w - 1-ə qədər
+            dəyişən x = ox + c
+            əgər x >= 0 və y >= 0 və x < qr_en və y < qr_hünd onda
+                __yaz32(qr_fb + y * qr_sətir + x * 4, __oxu32(SİÇAN_SAXLA + (r * siçan_w + c) * 4))
             bitdi
         bitdi
     bitdi
