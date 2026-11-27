@@ -665,7 +665,7 @@ bitdi
 
 # Saniyədə bir: dokun hamısı yenidən çəkilir (artefakt qalmasın deyə)
 funksiya saat_yenilə()
-    əgər axtar_açıq onda qaytar boş
+    əgər axtar_açıq və_ya kilid_açıq onda qaytar boş
     sıçan_sil()
     sıçan_kilid = doğru
     qr_arxaya()
@@ -807,10 +807,18 @@ funksiya ekran_yenilə()
     sıçan_sil()
     sıçan_kilid = doğru
     qr_arxaya()
+    əgər kilid_açıq onda
+        kilid_çək()
+        qr_önə(0, qr_hünd)
+        sıçan_kilid = yalan
+        sıçan_çək()
+        qaytar boş
+    bitdi
     masaüstü_çək()
     pəncərələri_çək()
     tapaq_çək()
-    menyu_çək()
+    başm_çək()
+    bildiriş_çək()
     axtar_çək()
     qr_önə(0, qr_hünd)
     sıçan_kilid = yalan
@@ -893,7 +901,7 @@ funksiya kons_bufer_qur()
     əgər kons_sütun >= kons_sütun_say onda kons_sütun = kons_sütun_say - 1
 bitdi
 
-funksiya kons_görünür() => pən_say > 0 və pəncərə_görünür(0)
+funksiya kons_görünür() => pən_say > 0 və pəncərə_görünür(0) və deyil kilid_açıq
 
 kons_tam_çəkilir = yalan          # kons_yenidən_çək işləyəndə örtülmə yoxlanmır
 ekran_köhnə = yalan               # örtülü qabığa yazılıb: boş vaxtda ekran yenilənsin
@@ -1063,6 +1071,10 @@ funksiya menyu_seç(i)
 bitdi
 
 funksiya klik_başla(x, y)
+    əgər kilid_açıq onda
+        kilid_aç()
+        qaytar boş
+    bitdi
     dəyişən dy = dok_y()
     əgər axtar_açıq və deyil sahədədir(x, y, axtar_düymə_x(), dy + 10, AXTAR_DÜYMƏ, DOK_HÜND - 20) onda
         axtar_klik(x, y)
@@ -1108,12 +1120,7 @@ funksiya klik_başla(x, y)
         qaytar boş
     bitdi
     əgər menyu_açıq onda
-        dəyişən my = menyu_y()
-        əgər sahədədir(x, y, menyu_x(), my, MENYU_EN, menyu_hünd()) onda
-            menyu_seç(__böl(y - my - 12, MENYU_SƏTİR))
-        yoxsa
-            menyu_bağla()
-        bitdi
+        başm_klik(x, y)
         qaytar boş
     bitdi
     dəyişən n = pəncərə_tap(x, y)

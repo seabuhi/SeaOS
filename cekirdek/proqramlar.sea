@@ -34,7 +34,7 @@ bitdi
 # Pəncərənin yalnız öz sahəsini arxa buferdə çəkib ekrana köçürür
 funksiya pəncərə_hamar_yenilə(i)
     əgər deyil pəncərə_görünür(i) onda qaytar boş
-    əgər menyu_açıq və_ya axtar_açıq və_ya üstü_örtülüdür(i) onda qaytar boş
+    əgər menyu_açıq və_ya axtar_açıq və_ya kilid_açıq və_ya üstü_örtülüdür(i) onda qaytar boş
     sıçan_sil()
     sıçan_kilid = doğru
     qr_arxaya()
@@ -637,7 +637,7 @@ funksiya ay_klik(i, x, y)
                 ay_mövzu = k
                 ay_tətbiq()
                 ay_saxla()
-                ekran_yenilə()
+                bildir("Ayarlar", "Divar kağızı: " + AY_ADLAR[k])
             bitdi
             qaytar boş
         bitdi

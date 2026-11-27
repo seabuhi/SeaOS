@@ -1,0 +1,289 @@
+# ===============================================================
+#  SeaOS interfeysi: kilid ekranı, bildirişlər, Başlat menyusu,
+#  söndürmə və yenidən başlatma
+# ===============================================================
+
+AYLAR = ["yanvar", "fevral", "mart", "aprel", "may", "iyun", "iyul", "avqust", "sentyabr", "oktyabr", "noyabr", "dekabr"]
+HƏFTƏ = ["Bazar", "Bazar ertəsi", "Çərşənbə axşamı", "Çərşənbə", "Cümə axşamı", "Cümə", "Şənbə"]
+
+# Həftənin günü (0 — bazar), Zeller düsturunun Sakamoto variantı
+funksiya həftə_günü(il, ay, gün)
+    dəyişən t = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4]
+    əgər ay < 3 onda il -= 1
+    qaytar __qalıq(il + __böl(il, 4) - __böl(il, 100) + __böl(il, 400) + t[ay - 1] + gün, 7)
+bitdi
+
+funksiya tarix_sözlə()
+    dəyişən gün = __bcd(__cmos(7))
+    dəyişən ay = __bcd(__cmos(8))
+    dəyişən il = 2000 + __bcd(__cmos(9))
+    əgər ay < 1 və_ya ay > 12 onda qaytar ""
+    qaytar HƏFTƏ[həftə_günü(il, ay, gün)] + ", " + "${gün} " + AYLAR[ay - 1]
+bitdi
+
+# ---------------- kilid ekranı ----------------
+kilid_açıq = yalan
+kilid_son = ""
+ilk_açılış = doğru
+
+funksiya divar_çək()
+    əgər deyil divar_hazır onda divar_hesabla()
+    dəyişən n = qr_en >> 1
+    dövr y = 0-dan qr_hünd - 1-ə qədər
+        dəyişən m = DİVAR_KEŞ + y * qr_en * 4
+        dəyişən h = qr_fb + y * qr_sətir
+        dövr k = 0-dan n - 1-ə qədər
+            __yaz64(h + k * 8, __oxu64(m + k * 8))
+        bitdi
+    bitdi
+bitdi
+
+funksiya kilid_çək()
+    divar_çək()
+    qr_doldur_alfa(0, 0, qr_en, qr_hünd, 0x000000, 70)
+    dəyişən s = saat_mətni().kəs(0, 5)
+    kilid_son = s
+    dəyişən ö = 168
+    əgər qr_en < 1400 onda ö = 120
+    dəyişən w = qr_yazı_eni(s, ö)
+    dəyişən y = __böl(qr_hünd * 26, 100)
+    qr_yazı(__böl(qr_en - w, 2), y, s, ö, 0xF8FAFC)
+    dəyişən t = tarix_sözlə()
+    dəyişən tw = qr_yazı_eni(t, 30)
+    qr_yazı(__böl(qr_en - tw, 2), y + ö + 18, t, 30, 0xCBD5E1)
+    # aşağıda: sistemin adı və ipucu
+    dəyişən ad = "SeaOS"
+    dəyişən aw = qr_yazı_eni(ad, 24)
+    dəyişən ay = qr_hünd - 190
+    qr_yumru(__böl(qr_en - 64, 2), ay - 84, 64, 64, 18, 0xFFFFFF, 26)
+    dəyişən sw = qr_yazı_eni("S", 40)
+    qr_yazı(__böl(qr_en - sw, 2), ay - 76, "S", 40, 0x7DD3FC)
+    qr_yazı(__böl(qr_en - aw, 2), ay, ad, 24, 0xF1F5F9)
+    dəyişən ip = "Açmaq üçün istənilən düyməni basın"
+    dəyişən iw = qr_yazı_eni(ip, 18)
+    qr_yazı(__böl(qr_en - iw, 2), ay + 40, ip, 18, 0x94A3B8)
+bitdi
+
+funksiya kilidlə()
+    menyu_açıq = yalan
+    axtar_açıq = yalan
+    kilid_açıq = doğru
+    ekran_yenilə()
+bitdi
+
+funksiya kilid_aç()
+    kilid_açıq = yalan
+    ekran_yenilə()
+    əgər ilk_açılış onda
+        ilk_açılış = yalan
+        bildir("SeaOS-a xoş gəldin", "Axtarış üçün Win düyməsi")
+    bitdi
+bitdi
+
+# Saniyədə bir: kilid ekranındakı saat dəqiqə dəyişəndə yenilənir
+funksiya kilid_saniyə()
+    əgər saat_mətni().kəs(0, 5) != kilid_son onda ekran_yenilə()
+bitdi
+
+# ---------------- bildirişlər ----------------
+BİL_EN = 400
+BİL_HÜND = 86
+BİL_ÖMÜR = 500                   # tik (100 Hz): 5 saniyə
+bil_başlıq = []
+bil_mətn = []
+bil_vaxt = []
+
+funksiya bildir(başlıq, mətn)
+    bil_başlıq.əlavə_et(başlıq)
+    bil_mətn.əlavə_et(mətn)
+    bil_vaxt.əlavə_et(tiklər())
+    nə qədər ki uzunluq(bil_başlıq) > 4
+        bildiriş_sil(0)
+    bitdi
+    əgər qr_var və deyil kilid_açıq onda ekran_yenilə()
+bitdi
+
+funksiya bildiriş_sil(k)
+    dəyişən b = []
+    dəyişən m = []
+    dəyişən v = []
+    dövr j = 0-dan uzunluq(bil_başlıq) - 1-ə qədər
+        əgər j != k onda
+            b.əlavə_et(bil_başlıq[j])
+            m.əlavə_et(bil_mətn[j])
+            v.əlavə_et(bil_vaxt[j])
+        bitdi
+    bitdi
+    bil_başlıq = b
+    bil_mətn = m
+    bil_vaxt = v
+bitdi
+
+funksiya bildiriş_çək()
+    dəyişən n = uzunluq(bil_başlıq)
+    əgər n == 0 onda qaytar boş
+    dəyişən x = qr_en - BİL_EN - 20
+    dəyişən y = 20
+    dəyişən k = n - 1
+    nə qədər ki k >= 0
+        qr_kölgə(x, y, BİL_EN, BİL_HÜND, 16, 6)
+        qr_yumru(x, y, BİL_EN, BİL_HÜND, 16, R_MENYU, 246)
+        qr_yumru_çərçivə(x, y, BİL_EN, BİL_HÜND, 16, R_KƏNAR_İŞIQ, 170)
+        qr_yumru(x + 18, y + 20, 44, 44, 12, R_AKSENT, 255)
+        dəyişən iw = qr_yazı_eni("S", 24)
+        qr_yazı(x + 18 + __böl(44 - iw, 2), y + 28, "S", 24, 0xFFFFFF)
+        qr_mətn_aa(x + 78, y + 16, qısalt(bil_başlıq[k], 30), R_MƏTN, -1)
+        qr_mətn_aa(x + 78, y + 16 + AA_HÜND + 4, qısalt(bil_mətn[k], 30), R_MƏTN_SÖNÜK, -1)
+        y += BİL_HÜND + 12
+        k -= 1
+    bitdi
+bitdi
+
+# Saniyədə bir: vaxtı keçən bildirişlər silinir
+funksiya bildiriş_yoxla()
+    əgər uzunluq(bil_başlıq) == 0 onda qaytar boş
+    dəyişən t = tiklər()
+    dəyişən dəyişdi = yalan
+    nə qədər ki uzunluq(bil_başlıq) > 0 və t - bil_vaxt[0] > BİL_ÖMÜR
+        bildiriş_sil(0)
+        dəyişdi = doğru
+    bitdi
+    əgər dəyişdi və deyil kilid_açıq onda ekran_yenilə()
+bitdi
+
+# ---------------- Başlat menyusu ----------------
+BAŞM_EN = 600
+BAŞM_SÜT = 5
+BAŞM_HÜCRƏ_EN = 112
+BAŞM_HÜCRƏ_HÜND = 108
+BAŞM_ÜST = 74
+BAŞM_ALT = 70
+BAŞM_GÜC = ["Kilidlə", "Yenidən başlat", "Söndür"]
+
+funksiya başm_sıra() => __böl(APP_SAY + BAŞM_SÜT - 1, BAŞM_SÜT)
+funksiya başm_hünd() => BAŞM_ÜST + başm_sıra() * BAŞM_HÜCRƏ_HÜND + 10 + BAŞM_ALT
+funksiya başm_x() => dok_x + 12
+funksiya başm_y() => dok_y() - başm_hünd() - 12
+funksiya başm_hücrə_x(id) => başm_x() + 24 + __qalıq(id, BAŞM_SÜT) * BAŞM_HÜCRƏ_EN
+funksiya başm_hücrə_y(id) => başm_y() + BAŞM_ÜST + __böl(id, BAŞM_SÜT) * BAŞM_HÜCRƏ_HÜND
+funksiya başm_güc_x(k) => başm_x() + BAŞM_EN - 24 - (3 - k) * 52 + 6
+funksiya başm_güc_y() => başm_y() + başm_hünd() - BAŞM_ALT + 14
+
+funksiya güc_nişanı(k, x, y, rəng)
+    dəyişən cx = x + 20
+    dəyişən cy = y + 20
+    əgər k == 0 onda
+        # qıfıl
+        qr_yumru(cx - 9, cy - 2, 18, 14, 3, rəng, 255)
+        qr_yumru_çərçivə(cx - 6, cy - 11, 12, 14, 6, rəng, 255)
+        qr_yumru_çərçivə(cx - 5, cy - 10, 10, 12, 5, rəng, 255)
+    yoxsa əgər k == 1 onda
+        # dairəvi ox
+        qr_yumru_çərçivə(cx - 9, cy - 9, 18, 18, 9, rəng, 255)
+        qr_yumru_çərçivə(cx - 8, cy - 8, 16, 16, 8, rəng, 255)
+        qr_doldur(cx + 3, cy - 12, 8, 6, R_MENYU)
+        qr_doldur(cx + 4, cy - 11, 6, 2, rəng)
+        qr_doldur(cx + 8, cy - 11, 2, 6, rəng)
+    yoxsa
+        # enerji düyməsi
+        qr_yumru_çərçivə(cx - 9, cy - 8, 18, 18, 9, rəng, 255)
+        qr_yumru_çərçivə(cx - 8, cy - 7, 16, 16, 8, rəng, 255)
+        qr_doldur(cx - 3, cy - 12, 6, 8, R_MENYU)
+        qr_doldur(cx - 1, cy - 12, 2, 10, rəng)
+    bitdi
+bitdi
+
+funksiya başm_çək()
+    əgər deyil menyu_açıq onda qaytar boş
+    dəyişən x = başm_x()
+    dəyişən y = başm_y()
+    dəyişən h = başm_hünd()
+    qr_kölgə(x, y, BAŞM_EN, h, 20, 8)
+    qr_yumru(x, y, BAŞM_EN, h, 20, R_MENYU, 246)
+    qr_yumru_çərçivə(x, y, BAŞM_EN, h, 20, R_KƏNAR_İŞIQ, 190)
+    # yuxarıda axtarış sətri (klik və ya yazmaq Axtar-ı açır)
+    qr_yumru(x + 20, y + 18, BAŞM_EN - 40, 42, 12, 0x000000, 70)
+    böyüdücü_çək(x + 36, y + 29, 20, R_MƏTN_SÖNÜK)
+    qr_mətn_aa(x + 68, y + 18 + __böl(42 - AA_HÜND, 2), "Axtarmaq üçün yazın", 0x6B7689, -1)
+    dövr id = 0-dan APP_SAY - 1-ə qədər
+        dəyişən hx = başm_hücrə_x(id)
+        dəyişən hy = başm_hücrə_y(id)
+        ikon_çək(id, hx + __böl(BAŞM_HÜCRƏ_EN - 54, 2), hy + 8, 54)
+        dəyişən ad = APP_ADLAR[id]
+        dəyişən aw = qr_yazı_eni(ad, 14)
+        qr_yazı(hx + __böl(BAŞM_HÜCRƏ_EN - aw, 2), hy + 70, ad, 14, R_MƏTN)
+    bitdi
+    # aşağıda: sistem və enerji düymələri
+    dəyişən ay = y + h - BAŞM_ALT
+    qr_doldur_alfa(x + 20, ay, BAŞM_EN - 40, 1, 0xFFFFFF, 26)
+    qr_yumru(x + 24, ay + 16, 40, 40, 20, R_AKSENT, 255)
+    dəyişən sw = qr_yazı_eni("S", 22)
+    qr_yazı(x + 24 + __böl(40 - sw, 2), ay + 23, "S", 22, 0xFFFFFF)
+    qr_mətn_aa(x + 76, ay + 14, "SeaOS 0.8", R_MƏTN, -1)
+    qr_mətn_aa(x + 76, ay + 14 + AA_HÜND - 2, "Sea dilində", R_MƏTN_SÖNÜK, -1)
+    dövr k = 0-dan 2-yə qədər
+        dəyişən gx = başm_güc_x(k)
+        dəyişən gy = başm_güc_y()
+        qr_yumru(gx, gy, 40, 40, 12, 0xFFFFFF, 14)
+        dəyişən r = R_MƏTN
+        əgər k == 2 onda r = R_QIRMIZI
+        güc_nişanı(k, gx, gy, r)
+    bitdi
+bitdi
+
+funksiya başm_klik(x, y)
+    əgər deyil sahədədir(x, y, başm_x(), başm_y(), BAŞM_EN, başm_hünd()) onda
+        menyu_bağla()
+        qaytar boş
+    bitdi
+    əgər sahədədir(x, y, başm_x() + 20, başm_y() + 18, BAŞM_EN - 40, 42) onda
+        menyu_açıq = yalan
+        axtar_aç()
+        qaytar boş
+    bitdi
+    dövr id = 0-dan APP_SAY - 1-ə qədər
+        əgər sahədədir(x, y, başm_hücrə_x(id), başm_hücrə_y(id), BAŞM_HÜCRƏ_EN, BAŞM_HÜCRƏ_HÜND) onda
+            menyu_açıq = yalan
+            app_aç(id)
+            qaytar boş
+        bitdi
+    bitdi
+    dövr k = 0-dan 2-yə qədər
+        əgər sahədədir(x, y, başm_güc_x(k), başm_güc_y(), 40, 40) onda
+            menyu_açıq = yalan
+            güc_əmri(k)
+            qaytar boş
+        bitdi
+    bitdi
+bitdi
+
+funksiya güc_əmri(k)
+    əgər k == 0 onda
+        kilidlə()
+    yoxsa əgər k == 1 onda
+        yenidən_başlat()
+    yoxsa
+        sistemi_söndür()
+    bitdi
+bitdi
+
+# Virtual maşının ACPI portları ilə enerjini kəsir (VirtualBox, QEMU, Bochs).
+# Alınmasa prosessor dayandırılır.
+funksiya sistemi_söndür()
+    əgər qr_var onda
+        sıçan_sil()
+        sıçan_kilid = doğru
+        divar_çək()
+        qr_doldur_alfa(0, 0, qr_en, qr_hünd, 0x000000, 150)
+        dəyişən m = "Sistem söndürülür..."
+        qr_yazı(__böl(qr_en - qr_yazı_eni(m, 30), 2), __böl(qr_hünd, 2) - 20, m, 30, 0xE2E8F0)
+    bitdi
+    __io_yaz16(0x4004, 0x3400)
+    __io_yaz16(0x604, 0x2000)
+    __io_yaz16(0xB004, 0x2000)
+    göstər("Sistem dayandırıldı. Enerjini kəsə bilərsiniz.")
+    nə qədər ki doğru
+        __kəs_qapat()
+        __dayan()
+    bitdi
+bitdi

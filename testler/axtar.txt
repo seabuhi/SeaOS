@@ -1,4 +1,6 @@
 // Axtar paneli: Win düyməsi, süzmə, Enter ilə açmaq
+<<esc>><<noenter>>
+<<gozle>>
 <<win>><<noenter>>
 <<gozle>>
 <<sekil:ax1>>

@@ -1,0 +1,12 @@
+// Kilid ekranı, bildiriş, Başlat menyusu
+<<gozle>>
+<<sekil:ui1>>
+<<esc>><<noenter>>
+<<gozle>>
+<<sekil:ui2>>
+menyu
+<<gozle>>
+<<sekil:ui3>>
+mo<<noenter>>
+<<gozle>>
+<<sekil:ui4>>

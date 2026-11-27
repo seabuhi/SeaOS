@@ -1,4 +1,6 @@
 // Masaüstü, kursor və hazır fayl sistemi sınağı (format yoxdur)
+<<esc>><<noenter>>
+<<gozle>>
 <<sekil:sr1>>
 fayllar
 <<gozle>>

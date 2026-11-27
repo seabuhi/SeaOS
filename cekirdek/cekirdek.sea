@@ -24,6 +24,7 @@ yüklə "seaicra"
 yüklə "proses"
 yüklə "proqramlar"
 yüklə "axtar"
+yüklə "interfeys"
 
 # ---------------- boot məlumatı (yükləyici 0x500-ə yazır) ----------------
 BM = 0x500
@@ -292,9 +293,14 @@ funksiya saat_tik_yoxla()
     dəyişən t = tiklər()
     əgər t - son_saat_tik >= 100 onda
         son_saat_tik = t
-        saat_yenilə()
-        saat_pəncərəsi_yenilə()
-        proqramlar_saniyə()
+        əgər kilid_açıq onda
+            kilid_saniyə()
+        yoxsa
+            saat_yenilə()
+            saat_pəncərəsi_yenilə()
+            proqramlar_saniyə()
+            bildiriş_yoxla()
+        bitdi
     bitdi
 bitdi
 
@@ -1231,11 +1237,11 @@ funksiya əmri_işlət(sətir)
     yoxsa əgər əmr == "yenidən" və_ya əmr == "yeniden" onda
         yenidən_başlat()
     yoxsa əgər əmr == "söndür" və_ya əmr == "sondur" onda
-        göstər("Sistem dayandırıldı. Enerjini kəsə bilərsiniz.")
-        nə qədər ki doğru
-            __kəs_qapat()
-            __dayan()
-        bitdi
+        sistemi_söndür()
+    yoxsa əgər əmr == "kilid" onda
+        əgər qr_var onda kilidlə()
+    yoxsa əgər əmr == "bildir" onda
+        əgər qr_var onda bildir("Bildiriş", s.kəs(7))
     yoxsa
         rənglə(RƏNG_QIRMIZI)
         göstər("Bilinməyən əmr: ${əmr}   (kömək yazın)")
@@ -1286,10 +1292,11 @@ göstər("  'kömək' yazıb Enter basın.")
 göstər("")
 mon_qur()
 ay_yüklə()
-əgər qr_var və (ay_mövzu != 0 və_ya ay_aksent != 0) onda ekran_yenilə()
+# açılış kilid ekranı ilə bitir
+əgər qr_var onda kilidlə()
 
 nə qədər ki doğru
-    əgər qr_var onda saat_çək()
+    əgər qr_var və deyil kilid_açıq onda saat_çək()
     rənglə(RƏNG_YAŞIL)
     yaz("sea> ")
     __os_boşalt()

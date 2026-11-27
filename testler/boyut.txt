@@ -1,4 +1,6 @@
 // Pəncərə böyütmə və terminalın məzmunu saxlaması
+<<esc>><<noenter>>
+<<gozle>>
 əks bir
 əks iki
 əks üç

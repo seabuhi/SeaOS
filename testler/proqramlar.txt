@@ -1,5 +1,7 @@
 // Kalkulyator, Sistem monitoru, Ayarlar
 // İşlət: powershell -ExecutionPolicy Bypass -File seaos/isle.ps1 -Fayl seaos/testler/proqramlar.txt -Gozle 1500 -Saniye 12
+<<esc>><<noenter>>
+<<gozle>>
 kalkulyator
 <<gozle>>
 1234,5*2<<noenter>>

@@ -90,9 +90,26 @@ funksiya red_sea_mi(ad) => ad.bitir(".sea")
 # ===============================================================
 funksiya klaviş_ötür(c)
     əgər deyil qr_var onda qaytar yalan
+    əgər kilid_açıq onda
+        kilid_aç()
+        qaytar doğru
+    bitdi
     əgər axtar_açıq onda
         axtar_klaviş(c)
         qaytar doğru
+    bitdi
+    # Başlat menyusu açıqkən yazmaq axtarışa keçir, Esc menyunu bağlayır
+    əgər menyu_açıq onda
+        əgər c == 27 onda
+            menyu_bağla()
+            qaytar doğru
+        bitdi
+        əgər c > 32 və c < 0x1000 onda
+            menyu_açıq = yalan
+            axtar_aç()
+            axtar_klaviş(c)
+            qaytar doğru
+        bitdi
     bitdi
     əgər c == K_SUPER onda
         axtar_aç()

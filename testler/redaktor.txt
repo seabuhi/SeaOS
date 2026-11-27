@@ -1,5 +1,7 @@
 // Redaktor, fayl meneceri və AZ klaviatura sınağı
 // İşlət: powershell -ExecutionPolicy Bypass -File seaos/isle.ps1 -Fayl seaos/testler/redaktor.txt -Gozle 1200
+<<esc>><<noenter>>
+<<gozle>>
 qeyd salam.sea
 <<gozle>>
 # SeaOS-un öz redaktorunda yazılıb

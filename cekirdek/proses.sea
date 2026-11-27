@@ -406,6 +406,7 @@ funksiya proses_bitir(p, mesaj, rəng)
         əgər mesaj != "" onda kt_yaz(pən, mesaj, rəng)
         p_başlıq[pən] = yol_adı(pr_ad[p]) + " (bitdi)"
     bitdi
+    bildir(yol_adı(pr_ad[p]), "Proses başa çatdı")
 bitdi
 
 # Bir prosesə bir kvant verir
